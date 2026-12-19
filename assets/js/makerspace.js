@@ -53,7 +53,7 @@
   // "this network can't reach the server at all".
   const SERVER_UNREACHABLE_HINT =
     'Still not connecting after a few minutes — this network may be blocking the server, or the server may be down. Try again later or a different network.';
-  const CACHE_BUST = 'ms35';
+  const CACHE_BUST = 'ms36';
   const DECLINED_MESSAGE = 'Go to the library to know why';
   // Must match makerspace_backend/model_files.py MAX_MODEL_BYTES.
   const MAX_MODEL_BYTES = 20 * 1024 * 1024;
@@ -825,6 +825,25 @@
     }
   }
 
+  // Fade/slide [data-reveal] blocks in as they scroll into view. Skipped for
+  // reduced-motion users and old browsers, where content simply shows.
+  function attachScrollReveal() {
+    const targets = document.querySelectorAll('[data-reveal]');
+    if (!targets.length || !('IntersectionObserver' in window)) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add('is-revealed');
+        observer.unobserve(entry.target);
+      });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
+
+    targets.forEach(function (el) { observer.observe(el); });
+    document.documentElement.classList.add('ms-reveal-ready');
+  }
+
   function attachNavToggle() {
     const toggle = document.querySelector('[data-nav-toggle]');
     const nav = document.getElementById('makerspaceNav');
@@ -1119,9 +1138,16 @@
     if (!container) return;
 
     const state = readState();
-    const items = state.inventory || [];
-    if (!items.length) {
+    const allItems = state.inventory || [];
+    const query = ((document.getElementById('inventorySearch') || {}).value || '').trim();
+    const items = allItems.filter((item) => inventoryMatchesQuery(item, query));
+    setListCount('inventoryCount', items.length, allItems.length, 'item');
+    if (!allItems.length) {
       container.innerHTML = '<div class="makerspace-empty">No inventory yet. Add colors we stock so students can choose them.</div>';
+      return;
+    }
+    if (!items.length) {
+      container.innerHTML = '<div class="makerspace-empty">No inventory matches that search.</div>';
       return;
     }
 
@@ -1141,6 +1167,22 @@
         </label>
       </div>`;
     }).join('');
+  }
+
+  function inventoryMatchesQuery(item, query) {
+    if (!query) return true;
+    const q = query.toLowerCase();
+    const stockWords = item.inStock === false ? 'out of stock' : 'in stock';
+    return [item.name, item.material, stockWords]
+      .some((value) => (value || '').toString().toLowerCase().includes(q));
+  }
+
+  // "12 items" or "3 of 12 items" under a list's search box.
+  function setListCount(elementId, shown, total, noun) {
+    const el = document.getElementById(elementId);
+    if (!el) return;
+    const plural = total === 1 ? noun : `${noun}s`;
+    el.textContent = shown === total ? `${total} ${plural}` : `${shown} of ${total} ${plural}`;
   }
 
   function memberMatchesQuery(user, query) {
@@ -1198,6 +1240,11 @@
     `;
   }
 
+  function memberSortRank(user, me) {
+    if (me && user.email === me.email) return 0;
+    return user.role === 'admin' ? 1 : 2;
+  }
+
   function renderMemberList(query) {
     const container = document.getElementById('memberList');
     if (!container) return;
@@ -1210,16 +1257,19 @@
     const state = readState();
     const me = currentUser();
     const queryText = (query || '').trim();
-    // Default view lists only your own account; searching reveals everyone else.
-    const users = (state.users || []).filter((item) => {
-      if (!queryText) return !!(me && item.email === me.email);
-      return memberMatchesQuery(item, queryText);
-    });
+    // Everyone is listed (the box scrolls); search narrows it. Your own
+    // account stays first, then admins, then members A–Z.
+    const allUsers = state.users || [];
+    const users = allUsers
+      .filter((item) => memberMatchesQuery(item, queryText))
+      .sort((a, b) => memberSortRank(a, me) - memberSortRank(b, me)
+        || (a.name || '').localeCompare(b.name || ''));
+    setListCount('memberCount', users.length, allUsers.length, 'member');
 
     if (!users.length) {
       container.innerHTML = queryText
         ? '<div class="makerspace-empty">No members match that search.</div>'
-        : '<div class="makerspace-empty">No account found.</div>';
+        : '<div class="makerspace-empty">No accounts yet.</div>';
       return;
     }
 
@@ -1531,6 +1581,12 @@
     const materialSelect = document.getElementById('requestMaterial');
     populateColorOptions((materialSelect || {}).value || 'PLA');
     renderOutOfStockColors();
+  }
+
+  function attachInventorySearch() {
+    const input = document.getElementById('inventorySearch');
+    if (!input) return;
+    input.addEventListener('input', renderInventoryList);
   }
 
   function attachInventoryForm() {
@@ -2119,6 +2175,7 @@
 
   async function init() {
     attachNavToggle();
+    attachScrollReveal();
     attachSignup();
     attachSignin();
     attachRequestForm();
@@ -2128,6 +2185,7 @@
     attachAdminCreateForm();
     attachInventoryForm();
     attachMemberSearch();
+    attachInventorySearch();
     attachApiStatusHandlers();
 
     // Paint immediately from cache, then hydrate makerspace API state.

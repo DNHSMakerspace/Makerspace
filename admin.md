@@ -59,7 +59,12 @@ permalink: /admin/
       </div>
     </form>
 
-    <div id="inventoryList" class="inventory-list"></div>
+    <label class="field list-search">
+      Search inventory
+      <input type="search" id="inventorySearch" placeholder="Color, material, or in / out of stock" autocomplete="off">
+    </label>
+    <p class="list-count" id="inventoryCount" aria-live="polite"></p>
+    <div id="inventoryList" class="inventory-list scroll-list" tabindex="0" aria-label="Inventory items"></div>
 
     <div class="inventory-feed-panel">
       <h4 class="inventory-feed-title">Inventory updates</h4>
@@ -73,17 +78,18 @@ permalink: /admin/
       <div>
         <span class="eyebrow">Directory</span>
         <h3>Members</h3>
-        <p>Only your account is listed by default — search to find other members. Open a member to view their print history, edit email / school ID / password / role, promote them to admin, or delete the account.</p>
+        <p>Every member is listed below — scroll, or search to narrow the list. Open a member to view their print history, edit email / school ID / password / role, promote them to admin, or delete the account.</p>
       </div>
     </div>
 
     <label class="field">
       Search members
       <input type="search" id="memberSearch" placeholder="Name, email, school ID, or role" autocomplete="off">
-      <span class="field-hint">Searches name, email, school ID, and role. Clear the search to show only your account.</span>
+      <span class="field-hint">Searches name, email, school ID, and role.</span>
     </label>
 
-    <div id="memberList" class="member-list"></div>
+    <p class="list-count" id="memberCount" aria-live="polite"></p>
+    <div id="memberList" class="member-list scroll-list" tabindex="0" aria-label="Members"></div>
   </div>
 
   <div class="makerspace-panel form-shell stacked-panel">

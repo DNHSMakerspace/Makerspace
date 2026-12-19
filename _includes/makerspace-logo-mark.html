@@ -1,0 +1,16 @@
+{% comment %}
+  Del Norte Makerspace mark: an isometric cube whose side faces are cut into
+  layer lines, like a part fresh off the printer. Sides use currentColor (ink);
+  the top face is the club blue. Usage:
+    {% include makerspace-logo-mark.html class="makerspace-brand-mark" %}
+{% endcomment %}
+<svg class="{{ include.class }}" viewBox="0 0 40 40" width="40" height="40" aria-hidden="true" focusable="false">
+  <polygon class="logo-side" points="5,11.5 20,20 20,37 5,28.5" fill="currentColor"/>
+  <polygon class="logo-side logo-side-right" points="35,11.5 20,20 20,37 35,28.5" fill="currentColor"/>
+  <g class="logo-layers" fill="none" stroke-width="1.2">
+    <path d="M5 15.75 L20 24.25 L35 15.75"/>
+    <path d="M5 20 L20 28.5 L35 20"/>
+    <path d="M5 24.25 L20 32.75 L35 24.25"/>
+  </g>
+  <polygon class="logo-top" points="20,3 35,11.5 20,20 5,11.5"/>
+</svg>

@@ -11,11 +11,11 @@ layout: null
   <meta http-equiv="Expires" content="0">
   <title>{{ page.title | default: 'Makerspace' }} · {{ site.title | default: 'Del Norte Makerspace' }}</title>
   {% if site.description %}<meta name="description" content="{{ site.description }}">{% endif %}
-  <link rel="icon" type="image/svg+xml" href="{{ '/favicon.svg' | relative_url }}?v=ms3d1">
-  <link rel="icon" type="image/png" sizes="32x32" href="{{ '/favicon-32x32.png' | relative_url }}?v=ms3d1">
-  <link rel="alternate icon" href="{{ '/favicon.ico' | relative_url }}?v=ms3d1">
-  <link rel="apple-touch-icon" sizes="180x180" href="{{ '/apple-touch-icon.png' | relative_url }}?v=ms3d1">
-<link rel="stylesheet" href="{{ '/assets/css/makerspace.css' | relative_url }}?v=ms35">
+  <link rel="icon" type="image/svg+xml" href="{{ '/favicon.svg' | relative_url }}?v=ms3d2">
+  <link rel="icon" type="image/png" sizes="32x32" href="{{ '/favicon-32x32.png' | relative_url }}?v=ms3d2">
+  <link rel="alternate icon" href="{{ '/favicon.ico' | relative_url }}?v=ms3d2">
+  <link rel="apple-touch-icon" sizes="180x180" href="{{ '/apple-touch-icon.png' | relative_url }}?v=ms3d2">
+<link rel="stylesheet" href="{{ '/assets/css/makerspace.css' | relative_url }}?v=ms36">
 <script>
     // Injected so JS redirects always respect site.baseurl (never drops a path prefix).
     window.MAKERSPACE_BASE = {{ site.baseurl | jsonify }};
@@ -37,7 +37,7 @@ layout: null
     <footer class="makerspace-footer">
       <div class="makerspace-footer-inner">
         <div class="footer-brand">
-          <span class="makerspace-brand-mark small" aria-hidden="true">3D</span>
+          {% include makerspace-logo-mark.html class="makerspace-brand-mark small" %}
           <div>
             <strong>Del Norte Makerspace</strong>
             <span>Design · Prototype · Print</span>
@@ -54,8 +54,8 @@ layout: null
     </footer>
   </div>
 
-  <script src="{{ '/assets/js/makerspace/microblog-chat.js' | relative_url }}?v=ms35"></script>
-  <script src="{{ '/assets/js/makerspace/model-preview.js' | relative_url }}?v=ms35"></script>
-  <script src="{{ '/assets/js/makerspace.js' | relative_url }}?v=ms35"></script>
+  <script src="{{ '/assets/js/makerspace/microblog-chat.js' | relative_url }}?v=ms36"></script>
+  <script src="{{ '/assets/js/makerspace/model-preview.js' | relative_url }}?v=ms36"></script>
+  <script src="{{ '/assets/js/makerspace.js' | relative_url }}?v=ms36"></script>
 </body>
 </html>

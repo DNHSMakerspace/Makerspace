@@ -1,41 +1,43 @@
 /* Del Norte Makerspace — design system */
 
-:root {
-  --ms-navy: #0c2a3a;
-  --ms-navy-2: #12384d;
-  --ms-ink: #1a2b38;
-  --ms-body: #4d6273;
-  --ms-muted: #7b8f9e;
-  --ms-line: #dce5ec;
-  --ms-line-soft: #e8eef3;
-  --ms-bg: #eef3f7;
-  --ms-bg-2: #f7fafc;
-  --ms-surface: #ffffff;
-  --ms-cyan: #1fa8c4;
-  --ms-cyan-deep: #0f7f99;
-  --ms-blue: #2563a6;
-  --ms-gold: #e2a83b;
-  --ms-gold-soft: #fff6e0;
-  --ms-success: #2f9e63;
-  --ms-success-soft: #e7f6ee;
-  --ms-danger: #d64550;
-  --ms-danger-soft: #fdecee;
-  --ms-pending: #b7791f;
-  --ms-pending-soft: #fff6e0;
-  --ms-shadow-sm: 0 1px 2px rgba(12, 42, 58, 0.06), 0 4px 12px rgba(12, 42, 58, 0.04);
-  --ms-shadow-md: 0 8px 24px rgba(12, 42, 58, 0.08), 0 2px 6px rgba(12, 42, 58, 0.04);
-  --ms-shadow-lg: 0 20px 48px rgba(12, 42, 58, 0.12);
-  --ms-radius-sm: 10px;
-  --ms-radius: 14px;
-  --ms-radius-lg: 20px;
-  --ms-radius-pill: 999px;
-  --ms-font: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --ms-max: 1120px;
-  --ms-topbar-h: 72px;
-  --ms-focus: 0 0 0 3px rgba(31, 168, 196, 0.28);
-}
+/* Archivo's width axis gives condensed display headings and normal body text from one family. */
+@import url("https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=JetBrains+Mono:wght@500;600&display=swap");
 
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
+:root {
+  /* Ink on paper, one club-blue accent. */
+  --ms-ink: #16181b;
+  --ms-ink-2: #2b2e33;
+  --ms-body: #4b5057;
+  --ms-muted: #7d828a;
+  --ms-line: #dcd8cf;
+  --ms-line-soft: #ebe7df;
+  --ms-bg: #f4f2ec;
+  --ms-bg-2: #faf9f5;
+  --ms-surface: #ffffff;
+  --ms-accent: #1f63b5;
+  --ms-accent-deep: #164a8a;
+  --ms-accent-soft: #e6eef8;
+  --ms-gold-soft: #fbf3dd;
+  --ms-success: #23784a;
+  --ms-success-soft: #e5f2ea;
+  --ms-danger: #c2362b;
+  --ms-danger-soft: #fbeae8;
+  --ms-pending: #9a6410;
+  --ms-pending-soft: #fbf1dc;
+  --ms-shadow-sm: 0 1px 2px rgba(22, 24, 27, 0.05);
+  --ms-shadow-md: 0 1px 2px rgba(22, 24, 27, 0.05), 0 6px 18px rgba(22, 24, 27, 0.05);
+  --ms-shadow-lg: 0 18px 44px rgba(22, 24, 27, 0.16);
+  --ms-radius-sm: 6px;
+  --ms-radius: 8px;
+  --ms-radius-lg: 12px;
+  --ms-radius-pill: 999px;
+  --ms-font: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --ms-font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --ms-max: 1160px;
+  --ms-topbar-h: 68px;
+  --ms-focus: 0 0 0 3px rgba(31, 99, 181, 0.3);
+  --ms-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
 
 *,
 *::before,
@@ -52,10 +54,7 @@ body.makerspace-body {
   min-height: 100vh;
   font-family: var(--ms-font);
   color: var(--ms-ink);
-  background:
-    radial-gradient(1000px 420px at 8% -10%, rgba(31, 168, 196, 0.12), transparent 55%),
-    radial-gradient(800px 360px at 100% 0%, rgba(226, 168, 59, 0.10), transparent 50%),
-    linear-gradient(180deg, var(--ms-bg-2) 0%, var(--ms-bg) 100%);
+  background: var(--ms-bg);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   line-height: 1.55;
@@ -63,6 +62,22 @@ body.makerspace-body {
 
 img {
   max-width: 100%;
+}
+
+/* Condensed uppercase display type for page and section titles. */
+h1,
+h2,
+.makerspace-display {
+  font-family: var(--ms-font);
+  font-stretch: 72%;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0;
+}
+
+::selection {
+  background: var(--ms-accent);
+  color: #fff;
 }
 
 a {
@@ -107,11 +122,10 @@ textarea {
   position: sticky;
   top: 0;
   z-index: 40;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  background: rgba(255, 255, 255, 0.86);
-  border-bottom: 1px solid rgba(12, 42, 58, 0.08);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.6), 0 8px 24px rgba(12, 42, 58, 0.04);
+  background: var(--ms-bg-2);
+  border-bottom: 1px solid var(--ms-ink);
+  /* Own transition layer: the bar stays put while pages cross-fade under it. */
+  view-transition-name: ms-topbar;
 }
 
 .makerspace-topbar-inner {
@@ -130,52 +144,71 @@ textarea {
   align-items: center;
   gap: 12px;
   min-width: 0;
-  color: var(--ms-navy);
+  color: var(--ms-ink);
 }
 
+/* Logo mark (_includes/makerspace-logo-mark.html): ink cube sides cut by
+   layer lines, club-blue top. The top face lifts a little on hover. */
 .makerspace-brand-mark {
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
+  width: 40px;
+  height: 40px;
   flex-shrink: 0;
-  font-weight: 800;
-  font-size: 0.95rem;
-  letter-spacing: 0.02em;
-  color: #fff;
-  background:
-    linear-gradient(145deg, var(--ms-cyan) 0%, var(--ms-blue) 100%);
-  box-shadow:
-    0 8px 18px rgba(31, 168, 196, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  display: block;
+  color: var(--ms-ink);
+  overflow: visible;
+}
+
+.makerspace-brand-mark .logo-side-right {
+  opacity: 0.78;
+}
+
+.makerspace-brand-mark .logo-layers {
+  stroke: var(--ms-bg-2);
+}
+
+.makerspace-brand-mark .logo-top {
+  fill: var(--ms-accent);
+  transition: transform 0.3s var(--ms-ease);
+}
+
+.makerspace-brand:hover .makerspace-brand-mark .logo-top {
+  transform: translateY(-2.5px);
 }
 
 .makerspace-brand-mark.small {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  font-size: 0.85rem;
+  width: 34px;
+  height: 34px;
+}
+
+/* Footer sits on the page background, so cut the layer gaps in that color. */
+.makerspace-footer .makerspace-brand-mark .logo-layers {
+  stroke: var(--ms-bg);
 }
 
 .brand-text {
   display: flex;
   flex-direction: column;
+  gap: 3px;
   line-height: 1.15;
   min-width: 0;
+  padding-left: 12px;
+  border-left: 1px solid var(--ms-line);
 }
 
 .brand-name {
+  font-stretch: 72%;
   font-weight: 800;
-  font-size: 1.02rem;
-  letter-spacing: -0.02em;
+  font-size: 1.32rem;
+  text-transform: uppercase;
+  line-height: 1;
 }
 
 .brand-sub {
-  font-size: 0.78rem;
+  font-family: var(--ms-font-mono);
+  font-size: 0.68rem;
   font-weight: 600;
-  color: var(--ms-cyan-deep);
-  letter-spacing: 0.04em;
+  color: var(--ms-accent);
+  letter-spacing: 0.16em;
   text-transform: uppercase;
 }
 
@@ -188,17 +221,36 @@ textarea {
 }
 
 .makerspace-nav a {
+  position: relative;
   color: var(--ms-body);
   font-weight: 600;
   font-size: 0.92rem;
   padding: 8px 12px;
-  border-radius: var(--ms-radius-pill);
-  transition: background 0.16s ease, color 0.16s ease, transform 0.16s ease;
+  border-radius: var(--ms-radius-sm);
+  transition: color 0.16s ease;
+}
+
+/* Underline grows from the left on hover / marks the current page. */
+.makerspace-nav a::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 3px;
+  height: 2px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.25s var(--ms-ease);
 }
 
 .makerspace-nav a:hover {
-  color: var(--ms-navy);
-  background: rgba(31, 168, 196, 0.10);
+  color: var(--ms-ink);
+}
+
+.makerspace-nav a:hover::after,
+.makerspace-nav a.is-active::after {
+  transform: scaleX(1);
 }
 
 .makerspace-nav a:focus-visible,
@@ -209,9 +261,7 @@ textarea {
 }
 
 .makerspace-nav a.is-active {
-  color: var(--ms-navy);
-  background: linear-gradient(180deg, rgba(31, 168, 196, 0.16), rgba(31, 168, 196, 0.08));
-  box-shadow: inset 0 0 0 1px rgba(31, 168, 196, 0.22);
+  color: var(--ms-accent);
 }
 
 .makerspace-nav .nav-signout {
@@ -222,8 +272,8 @@ textarea {
   display: none;
   width: 42px;
   height: 42px;
-  border: 1px solid var(--ms-line);
-  border-radius: 12px;
+  border: 1px solid var(--ms-ink);
+  border-radius: var(--ms-radius-sm);
   background: var(--ms-surface);
   cursor: pointer;
   align-items: center;
@@ -238,8 +288,9 @@ textarea {
   width: 18px;
   height: 2px;
   border-radius: 2px;
-  background: var(--ms-navy);
+  background: var(--ms-ink);
   position: relative;
+  transition: background 0.2s ease, transform 0.3s var(--ms-ease);
 }
 
 .nav-toggle-bars::before,
@@ -247,6 +298,19 @@ textarea {
   content: "";
   position: absolute;
   left: 0;
+}
+
+/* Hamburger morphs into an X while the menu is open. */
+.makerspace-nav-toggle[aria-expanded="true"] .nav-toggle-bars {
+  background: transparent;
+}
+
+.makerspace-nav-toggle[aria-expanded="true"] .nav-toggle-bars::before {
+  transform: translateY(6px) rotate(45deg);
+}
+
+.makerspace-nav-toggle[aria-expanded="true"] .nav-toggle-bars::after {
+  transform: translateY(-6px) rotate(-45deg);
 }
 
 .nav-toggle-bars::before {
@@ -260,6 +324,10 @@ textarea {
 /* ---------- Shell / layout ---------- */
 
 .makerspace-shell {
+  /* The hero grid bleeds past the content edge; clip it without making a
+     scroll container (keeps position: sticky and view transitions intact). */
+  overflow-x: clip;
+  overflow-y: visible;
   width: min(100% - 32px, var(--ms-max));
   margin: 0 auto;
   padding: 28px 0 48px;
@@ -278,127 +346,141 @@ textarea {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border: none;
-  border-radius: 12px;
-  padding: 12px 20px;
+  border: 1.5px solid transparent;
+  border-radius: var(--ms-radius);
+  padding: 11px 20px;
   font-weight: 700;
   font-size: 0.95rem;
   line-height: 1.2;
   cursor: pointer;
   text-decoration: none;
-  transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+  transition: background 0.18s var(--ms-ease), color 0.18s var(--ms-ease), border-color 0.18s var(--ms-ease), transform 0.18s var(--ms-ease);
   white-space: nowrap;
 }
 
 .makerspace-button,
 .makerspace-action-button {
   color: #fff;
-  background: linear-gradient(135deg, var(--ms-cyan) 0%, var(--ms-blue) 100%);
-  box-shadow: 0 10px 22px rgba(37, 99, 166, 0.22);
+  background: var(--ms-accent);
+  border-color: var(--ms-accent);
 }
 
 .makerspace-button:hover,
 .makerspace-action-button:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 14px 28px rgba(37, 99, 166, 0.28);
+  background: var(--ms-accent-deep);
+  border-color: var(--ms-accent-deep);
 }
 
 .makerspace-button:active,
-.makerspace-action-button:active {
-  transform: translateY(0);
+.makerspace-action-button:active,
+.makerspace-link-button:active {
+  transform: translateY(1px);
+}
+
+.makerspace-action-button:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 
 .makerspace-link-button {
-  color: var(--ms-navy);
-  background: var(--ms-surface);
-  border: 1px solid var(--ms-line);
-  box-shadow: var(--ms-shadow-sm);
+  color: var(--ms-ink);
+  background: transparent;
+  border-color: var(--ms-ink);
 }
 
 .makerspace-link-button:hover {
-  border-color: rgba(31, 168, 196, 0.45);
-  background: rgba(31, 168, 196, 0.06);
-  transform: translateY(-1px);
+  color: #fff;
+  background: var(--ms-ink);
 }
 
 .makerspace-link-button.dark {
-  background: rgba(12, 42, 58, 0.06);
-  border-color: rgba(12, 42, 58, 0.10);
-  color: var(--ms-navy);
-  box-shadow: none;
+  border-color: var(--ms-line);
 }
 
 .makerspace-link-button:focus-visible,
 .makerspace-button:focus-visible,
 .makerspace-action-button:focus-visible {
   outline: none;
-  box-shadow: var(--ms-focus), var(--ms-shadow-sm);
+  box-shadow: var(--ms-focus);
 }
 
 /* ---------- Panels / cards ---------- */
 
 .makerspace-panel {
   background: var(--ms-surface);
-  border: 1px solid rgba(12, 42, 58, 0.06);
+  border: 1px solid var(--ms-line);
   border-radius: var(--ms-radius-lg);
-  box-shadow: var(--ms-shadow-md);
+  box-shadow: var(--ms-shadow-sm);
 }
 
+/* Mono label with a short accent rule, like a dimension callout. */
 .eyebrow {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: 0.74rem;
-  font-weight: 800;
-  letter-spacing: 0.12em;
+  gap: 10px;
+  font-family: var(--ms-font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--ms-cyan-deep);
+  color: var(--ms-accent);
 }
 
 .eyebrow::before {
   content: "";
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, var(--ms-cyan), var(--ms-gold));
-  box-shadow: 0 0 0 3px rgba(31, 168, 196, 0.15);
+  width: 18px;
+  height: 2px;
+  background: currentColor;
 }
 
 /* ---------- Homepage hero ---------- */
 
 .makerspace-hero {
-  display: block;
-  padding: 8px 0;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  align-items: center;
+  gap: 48px;
+  padding: 44px 0 36px;
+}
+
+/* Faint build-plate grid behind the hero, fading out toward the edges. */
+.makerspace-hero::before {
+  content: "";
+  position: absolute;
+  inset: -28px -40px 0;
+  z-index: -1;
+  background-image:
+    linear-gradient(rgba(22, 24, 27, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(22, 24, 27, 0.06) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: radial-gradient(ellipse at 30% 40%, #000 25%, transparent 75%);
+  -webkit-mask-image: radial-gradient(ellipse at 30% 40%, #000 25%, transparent 75%);
+  pointer-events: none;
 }
 
 .hero-copy {
-  padding: 40px 36px;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  background:
-    radial-gradient(700px 280px at 0% 0%, rgba(31, 168, 196, 0.10), transparent 60%),
-    var(--ms-surface);
-}
-
-.hero-copy-full {
-  max-width: none;
 }
 
 .hero-copy h1 {
-  margin: 16px 0 14px;
-  font-size: clamp(2.4rem, 5.2vw, 3.8rem);
-  line-height: 1.02;
-  letter-spacing: -0.04em;
-  font-weight: 800;
-  color: var(--ms-navy);
+  margin: 18px 0 18px;
+  font-size: clamp(3rem, 7.4vw, 5.6rem);
+  line-height: 0.9;
+  color: var(--ms-ink);
+}
+
+.hero-copy h1 em {
+  font-style: normal;
+  color: var(--ms-accent);
 }
 
 .hero-copy > p {
   margin: 0;
-  max-width: 38rem;
-  font-size: 1.05rem;
-  line-height: 1.75;
+  max-width: 34rem;
+  font-size: 1.08rem;
+  line-height: 1.7;
   color: var(--ms-body);
 }
 
@@ -406,36 +488,62 @@ textarea {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  margin-top: 26px;
+  margin-top: 28px;
 }
 
 .hero-banner {
-  margin-top: 18px;
+  margin-top: 22px;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  border-radius: var(--ms-radius-pill);
-  border: 1px solid rgba(226, 168, 59, 0.45);
-  background: linear-gradient(135deg, var(--ms-gold-soft), #fff);
-  color: var(--ms-navy);
-  font-size: 0.95rem;
+  gap: 10px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--ms-accent);
+  background: var(--ms-surface);
+  color: var(--ms-ink);
+  font-size: 0.92rem;
   font-weight: 600;
   width: fit-content;
 }
 
 .hero-banner strong {
-  color: var(--ms-cyan-deep);
-  font-weight: 800;
+  font-family: var(--ms-font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ms-accent);
+}
+
+.hero-media {
+  margin: 0;
+  position: relative;
+}
+
+.hero-media img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--ms-radius-lg);
+  border: 1px solid var(--ms-ink);
+  box-shadow: 10px 10px 0 var(--ms-ink);
+}
+
+.hero-media figcaption {
+  margin-top: 18px;
+  font-family: var(--ms-font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ms-muted);
 }
 
 /* ---------- Sections ---------- */
 
 .makerspace-section,
 .makerspace-services,
-.makerspace-cta,
-.page-header-block {
-  margin-top: 42px;
+.makerspace-cta {
+  margin-top: 72px;
 }
 
 .section-header {
@@ -447,30 +555,28 @@ textarea {
   flex-wrap: wrap;
 }
 
-.section-header h2,
-.page-header-block h1 {
+.section-header h2 {
   margin: 0;
-  font-size: clamp(1.7rem, 2.4vw, 2.25rem);
-  letter-spacing: -0.03em;
-  font-weight: 800;
-  color: var(--ms-navy);
-  line-height: 1.15;
+  font-size: clamp(2.1rem, 4vw, 3rem);
+  color: var(--ms-ink);
+  line-height: 0.95;
 }
 
 .section-header p {
-  margin: 6px 0 0;
-  color: var(--ms-muted);
+  margin: 10px 0 0;
+  max-width: 44rem;
+  color: var(--ms-body);
   font-weight: 500;
 }
 
 .section-header .eyebrow {
-  margin-bottom: 8px;
+  margin-bottom: 12px;
 }
 
 .content-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
 }
 
 /* ---------- Gallery (home) ---------- */
@@ -496,85 +602,108 @@ textarea {
   aspect-ratio: 16 / 10;
   object-fit: cover;
   background: var(--ms-line-soft);
+  transition: transform 0.6s var(--ms-ease);
+}
+
+.gallery-item:hover img {
+  transform: scale(1.03);
 }
 
 .gallery-item figcaption {
+  position: relative;
   display: grid;
-  gap: 2px;
+  gap: 4px;
   padding: 14px 18px 16px;
+  border-top: 1px solid var(--ms-line);
+  background: var(--ms-surface);
 }
 
 .gallery-item figcaption strong {
-  color: var(--ms-navy);
+  color: var(--ms-ink);
 }
 
 .gallery-item figcaption span {
+  font-family: var(--ms-font-mono);
   color: var(--ms-muted);
-  font-size: 0.88rem;
-  font-weight: 500;
+  font-size: 0.74rem;
+  letter-spacing: 0.04em;
 }
 
 .info-card {
   padding: 24px 22px 22px;
-  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  transition: transform 0.22s var(--ms-ease), border-color 0.22s var(--ms-ease);
   height: 100%;
 }
 
 .info-card:hover {
-  transform: translateY(-4px);
-  box-shadow: var(--ms-shadow-lg);
-  border-color: rgba(31, 168, 196, 0.22);
+  transform: translateY(-3px);
+  border-color: var(--ms-ink);
 }
 
 .info-card h3 {
-  margin: 14px 0 8px;
-  font-size: 1.25rem;
-  letter-spacing: -0.02em;
-  color: var(--ms-navy);
+  margin: 12px 0 8px;
+  font-size: 1.5rem;
+  font-stretch: 72%;
+  font-weight: 800;
+  text-transform: uppercase;
+  line-height: 1;
+  color: var(--ms-ink);
 }
 
 .info-card p {
   margin: 0;
   color: var(--ms-body);
-  line-height: 1.7;
+  line-height: 1.65;
   font-size: 0.96rem;
 }
 
-.info-card .card-icon {
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
-  margin-bottom: 4px;
-  font-size: 1.15rem;
-  background: linear-gradient(145deg, rgba(31, 168, 196, 0.14), rgba(37, 99, 166, 0.10));
-  border: 1px solid rgba(31, 168, 196, 0.16);
-  color: var(--ms-cyan-deep);
+/* Step number in the corner of each card. */
+.info-card .card-index {
+  display: block;
+  margin-bottom: 18px;
+  font-family: var(--ms-font-mono);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ms-muted);
 }
 
 /* CTA */
 
 .cta-panel {
   border-radius: var(--ms-radius-lg);
-  padding: 28px 28px;
+  padding: 40px 36px;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 18px;
   flex-wrap: wrap;
-  background:
-    radial-gradient(500px 200px at 0% 0%, rgba(31, 168, 196, 0.16), transparent 60%),
-    linear-gradient(135deg, #ffffff 0%, #f3f8fb 100%);
-  border: 1px solid rgba(31, 168, 196, 0.16);
-  box-shadow: var(--ms-shadow-md);
+  background: var(--ms-ink);
+  color: #fff;
 }
 
 .cta-panel h3 {
-  margin: 10px 0 0;
-  font-size: clamp(1.4rem, 2vw, 1.85rem);
-  letter-spacing: -0.03em;
-  color: var(--ms-navy);
+  margin: 12px 0 0;
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-stretch: 72%;
+  font-weight: 800;
+  text-transform: uppercase;
+  line-height: 0.95;
+  color: #fff;
+}
+
+/* The club blue is too dark to read on the ink band; lift it. */
+.cta-panel .eyebrow {
+  color: #8fb8ee;
+}
+
+.cta-panel .eyebrow::before {
+  background: #8fb8ee;
+}
+
+.cta-panel .makerspace-button:hover {
+  background: #fff;
+  border-color: #fff;
+  color: var(--ms-ink);
 }
 
 .cta-actions {
@@ -585,20 +714,30 @@ textarea {
 
 /* ---------- Page header (subpages) ---------- */
 
-.page-header-block {
-  margin-top: 8px;
-  margin-bottom: 8px;
-  padding: 28px 28px 22px;
-  background:
-    radial-gradient(600px 220px at 0% 0%, rgba(31, 168, 196, 0.12), transparent 55%),
-    var(--ms-surface);
+/* Subpage title band: no card, just big type over a hairline rule.
+   Doubles the class so it beats .makerspace-panel, which the markup also uses. */
+.page-header-block.makerspace-panel {
+  margin: 8px 0 32px;
+  padding: 36px 0 28px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--ms-ink);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.page-header-block h1 {
+  margin: 14px 0 0;
+  font-size: clamp(2.6rem, 6vw, 4.4rem);
+  line-height: 0.92;
+  color: var(--ms-ink);
 }
 
 .page-header-block .lead {
-  margin: 10px 0 0;
+  margin: 14px 0 0;
   max-width: 42rem;
   color: var(--ms-body);
-  font-size: 1.02rem;
+  font-size: 1.05rem;
   line-height: 1.7;
 }
 
@@ -606,7 +745,7 @@ textarea {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin-top: 18px;
+  margin-top: 22px;
 }
 
 /* ---------- Forms ---------- */
@@ -653,7 +792,7 @@ textarea {
 .form-page h3 {
   margin: 0 0 6px;
   letter-spacing: -0.02em;
-  color: var(--ms-navy);
+  color: var(--ms-ink);
 }
 
 .form-shell h2,
@@ -694,8 +833,8 @@ textarea {
 .field textarea {
   width: 100%;
   margin-top: 7px;
-  padding: 12px 14px;
-  border-radius: 10px;
+  padding: 11px 13px;
+  border-radius: var(--ms-radius);
   border: 1px solid var(--ms-line);
   background: #fff;
   color: var(--ms-ink);
@@ -726,12 +865,12 @@ textarea {
   padding: 14px 16px;
   border: 1px solid rgba(180, 35, 24, 0.18);
   border-radius: var(--ms-radius);
-  background: linear-gradient(180deg, #fff7f7 0%, #ffffff 100%);
+  background: var(--ms-surface);
 }
 
 .out-of-stock-title {
   margin: 0;
-  color: var(--ms-navy);
+  color: var(--ms-ink);
   font-size: 1.05rem;
   font-weight: 700;
   letter-spacing: 0.01em;
@@ -759,7 +898,7 @@ textarea {
 }
 
 .out-of-stock-material {
-  color: var(--ms-navy);
+  color: var(--ms-ink);
   font-size: 0.82rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -773,7 +912,7 @@ textarea {
   border-radius: 999px;
   border: 1px solid rgba(180, 35, 24, 0.22);
   background: #fff;
-  color: #b42318;
+  color: var(--ms-danger);
   font-size: 0.8rem;
   font-weight: 600;
 }
@@ -794,7 +933,7 @@ textarea {
 
 .inventory-feed-title {
   margin: 0;
-  color: var(--ms-navy);
+  color: var(--ms-ink);
   font-size: 1.05rem;
   font-weight: 700;
 }
@@ -878,8 +1017,8 @@ textarea {
 .inventory-feed-item {
   padding: 12px 14px;
   border: 1px solid var(--ms-line-soft);
-  border-radius: 10px;
-  background: linear-gradient(180deg, #ffffff 0%, #fbfcfd 100%);
+  border-radius: var(--ms-radius);
+  background: var(--ms-surface);
 }
 
 .inventory-feed-meta {
@@ -891,7 +1030,7 @@ textarea {
 }
 
 .inventory-feed-meta strong {
-  color: var(--ms-navy);
+  color: var(--ms-ink);
   font-size: 0.9rem;
 }
 
@@ -909,10 +1048,55 @@ textarea {
 }
 
 .inventory-list {
-  margin-top: 16px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
+}
+
+/* ---------- Scrollable admin lists (inventory, members) ---------- */
+
+.list-search {
+  margin-top: 20px;
+}
+
+.list-count {
+  margin: 10px 0 8px;
+  font-family: var(--ms-font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ms-muted);
+}
+
+.list-count:empty {
+  display: none;
+}
+
+.scroll-list {
+  max-height: 440px;
+  overflow-y: auto;
+  overscroll-behavior: contain; /* reaching the end doesn't scroll the page */
+  padding: 10px;
+  margin: 0;
+  border: 1px solid var(--ms-line);
+  border-radius: var(--ms-radius);
+  background: var(--ms-bg-2);
+  scrollbar-width: thin;
+  scrollbar-color: #bdb8ae transparent;
+}
+
+.scroll-list:focus-visible {
+  outline: none;
+  box-shadow: var(--ms-focus);
+}
+
+.scroll-list::-webkit-scrollbar {
+  width: 8px;
+}
+
+.scroll-list::-webkit-scrollbar-thumb {
+  background: #c9c4ba;
+  border-radius: 8px;
 }
 
 .inventory-item {
@@ -935,7 +1119,7 @@ textarea {
 }
 
 .inventory-item-main strong {
-  color: var(--ms-navy);
+  color: var(--ms-ink);
   font-size: 0.95rem;
 }
 
@@ -953,7 +1137,7 @@ textarea {
 
 .inventory-delete:hover {
   border-color: #f0b4b4;
-  color: #b42318;
+  color: var(--ms-danger);
   background: #fff7f7;
 }
 
@@ -984,7 +1168,7 @@ textarea {
   width: 42px;
   height: 24px;
   border-radius: 12px;
-  background: #c9ced6;
+  background: #cfcac0;
   transition: background 0.15s ease;
   flex-shrink: 0;
 }
@@ -1003,7 +1187,7 @@ textarea {
 }
 
 .inventory-stock-toggle input:checked + .inventory-stock-slider {
-  background: #1f9d55;
+  background: var(--ms-success);
 }
 
 .inventory-stock-toggle input:checked + .inventory-stock-slider::after {
@@ -1011,7 +1195,7 @@ textarea {
 }
 
 .inventory-stock-toggle input:focus-visible + .inventory-stock-slider {
-  outline: 2px solid var(--ms-navy);
+  outline: 2px solid var(--ms-ink);
   outline-offset: 2px;
 }
 
@@ -1023,17 +1207,16 @@ textarea {
 }
 
 .member-list {
-  margin-top: 16px;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 12px;
+  gap: 10px;
 }
 
 .member-card {
   padding: 14px 16px;
   border-radius: var(--ms-radius);
   border: 1px solid var(--ms-line-soft);
-  background: linear-gradient(180deg, #ffffff 0%, #fbfcfd 100%);
+  background: var(--ms-surface);
   box-shadow: var(--ms-shadow-sm);
 }
 
@@ -1048,7 +1231,7 @@ textarea {
 .member-card-header h4 {
   margin: 0;
   font-size: 1rem;
-  color: var(--ms-navy);
+  color: var(--ms-ink);
   letter-spacing: -0.02em;
 }
 
@@ -1083,7 +1266,7 @@ textarea {
 }
 
 .member-card.is-open {
-  border-color: rgba(31, 168, 196, 0.4);
+  border-color: rgba(31, 99, 181, 0.4);
   box-shadow: var(--ms-shadow-md);
 }
 
@@ -1119,7 +1302,7 @@ textarea {
   padding: 12px 14px;
   border-radius: var(--ms-radius);
   border: 1px solid var(--ms-line-soft);
-  background: #fbfcfd;
+  background: var(--ms-bg-2);
 }
 
 .member-history-main {
@@ -1132,7 +1315,7 @@ textarea {
 }
 
 .member-history-main strong {
-  color: var(--ms-navy);
+  color: var(--ms-ink);
 }
 
 .member-history-meta {
@@ -1174,6 +1357,10 @@ textarea {
   grid-template-columns: 1fr;
 }
 
+.member-list.scroll-list {
+  max-height: 560px;
+}
+
 .field textarea {
   min-height: 110px;
   resize: vertical;
@@ -1181,36 +1368,36 @@ textarea {
 
 .field input::placeholder,
 .field textarea::placeholder {
-  color: #9aabb8;
+  color: #a3a7ae;
   font-weight: 500;
 }
 
 .field input:hover,
 .field select:hover,
 .field textarea:hover {
-  border-color: #c5d3de;
+  border-color: #bdb8ae;
 }
 
 .field input:focus,
 .field select:focus,
 .field textarea:focus {
   outline: none;
-  border-color: var(--ms-cyan);
+  border-color: var(--ms-accent);
   box-shadow: var(--ms-focus);
 }
 
 .field input[type="file"] {
   padding: 10px;
-  background: #f7fafc;
+  background: var(--ms-bg-2);
 }
 
 .inline-note {
   margin-top: 16px;
   padding: 12px 14px;
-  border-radius: 10px;
+  border-radius: var(--ms-radius);
   background: var(--ms-gold-soft);
   border: 1px solid rgba(226, 168, 59, 0.28);
-  color: #7a5a14;
+  color: var(--ms-pending);
   font-size: 0.9rem;
   font-weight: 600;
 }
@@ -1232,7 +1419,7 @@ textarea {
   min-height: 0;
   margin-top: 14px;
   padding: 12px 14px;
-  border-radius: 10px;
+  border-radius: var(--ms-radius);
   font-weight: 600;
   font-size: 0.92rem;
 }
@@ -1261,20 +1448,32 @@ textarea {
   gap: 12px;
 }
 
-.request-subhead {
-  margin: 28px 0 12px;
-  font-size: 1.15rem;
-  color: var(--ms-navy);
-  letter-spacing: -0.02em;
+/* h3 prefix so this beats the generic .form-page h3 / .form-shell h3 sizing. */
+h3.request-subhead {
+  margin: 36px 0 14px;
+  font-size: 1.6rem;
+  font-stretch: 72%;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--ms-ink);
+}
+
+h3.request-subhead:first-child {
+  margin-top: 0;
 }
 
 .request-item,
 .admin-item {
-  padding: 16px 16px 14px;
+  padding: 18px 18px 16px;
   border-radius: var(--ms-radius);
-  background: linear-gradient(180deg, #ffffff 0%, #fbfcfd 100%);
-  border: 1px solid var(--ms-line-soft);
-  box-shadow: var(--ms-shadow-sm);
+  background: var(--ms-surface);
+  border: 1px solid var(--ms-line);
+  transition: border-color 0.2s var(--ms-ease);
+}
+
+.request-item:hover,
+.admin-item:hover {
+  border-color: var(--ms-ink-2);
 }
 
 .request-item[data-request-card] {
@@ -1284,14 +1483,14 @@ textarea {
 
 .request-item[data-request-card]:hover,
 .request-item[data-request-card]:focus-visible {
-  border-color: rgba(31, 168, 196, 0.35);
+  border-color: rgba(31, 99, 181, 0.35);
   box-shadow: var(--ms-shadow-md);
   transform: translateY(-2px);
   outline: none;
 }
 
 .request-item.is-history {
-  background: linear-gradient(180deg, #fbfcfd 0%, #f4f7f9 100%);
+  background: var(--ms-bg-2);
   opacity: 0.96;
 }
 
@@ -1323,18 +1522,18 @@ textarea {
   margin: 0;
   font-size: 1.05rem;
   letter-spacing: -0.02em;
-  color: var(--ms-navy);
+  color: var(--ms-ink);
 }
 
 .request-meta,
 .admin-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 14px;
-  margin-bottom: 8px;
+  gap: 6px 16px;
+  margin-bottom: 10px;
+  font-family: var(--ms-font-mono);
   color: var(--ms-muted);
-  font-size: 0.86rem;
-  font-weight: 500;
+  font-size: 0.76rem;
 }
 
 .request-item p,
@@ -1347,13 +1546,16 @@ textarea {
 .makerspace-badge {
   display: inline-flex;
   align-items: center;
-  padding: 4px 10px;
-  border-radius: var(--ms-radius-pill);
-  font-size: 0.74rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
+  padding: 3px 8px;
+  border-radius: 4px;
+  border: 1px solid currentColor;
+  font-family: var(--ms-font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   white-space: nowrap;
+  color: var(--ms-ink-2);
 }
 
 .makerspace-badge.pending {
@@ -1377,8 +1579,8 @@ textarea {
 }
 
 .makerspace-badge.closed {
-  background: #e8eef3;
-  color: var(--ms-navy-2);
+  background: var(--ms-line-soft);
+  color: var(--ms-ink-2);
 }
 
 .admin-actions {
@@ -1392,50 +1594,61 @@ textarea {
 .admin-actions .reject,
 .admin-actions .complete,
 .admin-actions .close {
-  border: none;
-  border-radius: 10px;
+  border: 1.5px solid transparent;
+  border-radius: var(--ms-radius);
   padding: 8px 14px;
   font-weight: 700;
   font-size: 0.88rem;
   cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  transition: background 0.18s var(--ms-ease), color 0.18s var(--ms-ease);
 }
 
 .admin-actions .approve {
-  background: linear-gradient(135deg, #2f9e63, #237a4d);
+  background: var(--ms-success);
+  border-color: var(--ms-success);
   color: #fff;
-  box-shadow: 0 8px 16px rgba(47, 158, 99, 0.2);
+}
+
+.admin-actions .approve:hover {
+  background: #1a5c38;
 }
 
 .admin-actions .reject {
-  background: #fff;
+  background: transparent;
   color: var(--ms-danger);
-  border: 1px solid rgba(214, 69, 80, 0.28);
+  border-color: var(--ms-danger);
+}
+
+.admin-actions .reject:hover {
+  background: var(--ms-danger);
+  color: #fff;
 }
 
 .admin-actions .complete {
-  background: linear-gradient(135deg, var(--ms-cyan), var(--ms-blue));
+  background: var(--ms-accent);
+  border-color: var(--ms-accent);
   color: #fff;
-  box-shadow: 0 8px 16px rgba(37, 99, 166, 0.2);
+}
+
+.admin-actions .complete:hover {
+  background: var(--ms-accent-deep);
 }
 
 .admin-actions .close {
-  background: #fff;
-  color: var(--ms-navy-2);
-  border: 1px solid var(--ms-line);
+  background: transparent;
+  color: var(--ms-ink-2);
+  border-color: var(--ms-line);
 }
 
-.admin-actions .approve:hover,
-.admin-actions .reject:hover,
-.admin-actions .complete:hover,
-.admin-actions .close:hover {
-  transform: translateY(-1px);
+.admin-actions .model-preview-button {
+  padding: 8px 14px;
+  font-size: 0.88rem;
 }
 
 .makerspace-empty {
   padding: 22px;
   border-radius: var(--ms-radius);
-  border: 1px dashed #c5d3de;
+  border: 1px dashed #c9c4ba;
   background: rgba(255, 255, 255, 0.65);
   color: var(--ms-body);
   text-align: center;
@@ -1447,7 +1660,7 @@ textarea {
 .request-decision-note {
   margin: 12px 0 0;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: var(--ms-radius);
   background: var(--ms-pending-soft);
   color: var(--ms-pending);
   font-size: 0.9rem;
@@ -1470,14 +1683,14 @@ textarea {
   width: min(920px, calc(100vw - 32px));
   padding: 18px 20px;
   border: 1px solid var(--ms-line);
-  border-radius: 16px;
+  border-radius: var(--ms-radius-lg);
   background: #fff;
   color: var(--ms-ink);
   box-shadow: var(--ms-shadow-lg);
 }
 
 .model-preview-dialog::backdrop {
-  background: rgba(10, 25, 41, 0.55);
+  background: rgba(22, 24, 27, 0.55);
 }
 
 .model-preview-header {
@@ -1491,7 +1704,7 @@ textarea {
 
 .model-preview-title {
   margin: 0;
-  color: var(--ms-navy);
+  color: var(--ms-ink);
 }
 
 .model-preview-meta {
@@ -1510,7 +1723,7 @@ textarea {
   height: min(60vh, 520px);
   border-radius: 12px;
   overflow: hidden;
-  background: #f4f8fb;
+  background: var(--ms-bg-2);
   border: 1px solid var(--ms-line-soft);
 }
 
@@ -1543,9 +1756,9 @@ textarea {
   margin-left: 4px;
   padding: 6px 8px 6px 12px;
   border-radius: var(--ms-radius-pill);
-  background: linear-gradient(180deg, #f3f8fb, #e9f2f7);
-  border: 1px solid rgba(31, 168, 196, 0.22);
-  color: var(--ms-navy);
+  background: var(--ms-surface);
+  border: 1px solid var(--ms-line);
+  color: var(--ms-ink);
   font-weight: 700;
   font-size: 0.88rem;
 }
@@ -1560,9 +1773,9 @@ textarea {
 /* ---------- Footer ---------- */
 
 .makerspace-footer {
-  margin-top: 48px;
-  padding-top: 22px;
-  border-top: 1px solid rgba(12, 42, 58, 0.08);
+  margin-top: 80px;
+  padding: 26px 0 8px;
+  border-top: 1px solid var(--ms-ink);
 }
 
 .makerspace-footer-inner {
@@ -1579,17 +1792,18 @@ textarea {
   gap: 12px;
 }
 
-.footer-brand strong {
+.footer-brand > div > strong {
   display: block;
-  color: var(--ms-navy);
+  color: var(--ms-ink);
   font-size: 0.98rem;
 }
 
-.footer-brand span {
+.footer-brand > div > span {
   display: block;
+  font-family: var(--ms-font-mono);
   color: var(--ms-muted);
-  font-size: 0.82rem;
-  font-weight: 600;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
 }
 
 .footer-nav {
@@ -1608,8 +1822,8 @@ textarea {
 }
 
 .footer-nav a:hover {
-  color: var(--ms-cyan-deep);
-  border-bottom-color: rgba(31, 168, 196, 0.45);
+  color: var(--ms-accent);
+  border-bottom-color: var(--ms-accent);
 }
 
 /* ---------- About page extras ---------- */
@@ -1618,8 +1832,9 @@ textarea {
   margin-top: 18px;
   padding: 16px 18px;
   border-radius: var(--ms-radius);
-  background: linear-gradient(135deg, rgba(31, 168, 196, 0.08), rgba(226, 168, 59, 0.08));
-  border: 1px solid rgba(31, 168, 196, 0.14);
+  background: var(--ms-surface);
+  border: 1px solid var(--ms-line);
+  border-left: 3px solid var(--ms-accent);
   color: var(--ms-body);
 }
 
@@ -1630,8 +1845,14 @@ textarea {
     grid-template-columns: 1fr 1fr;
   }
 
-  .hero-copy {
-    padding: 28px 22px;
+  .makerspace-hero {
+    grid-template-columns: 1fr;
+    gap: 36px;
+    padding-top: 24px;
+  }
+
+  .hero-media img {
+    box-shadow: 6px 6px 0 var(--ms-ink);
   }
 }
 
@@ -1644,24 +1865,41 @@ textarea {
     display: inline-flex;
   }
 
+  /* Drop-down sheet: always laid out, faded/slid out of view when closed
+     so opening and closing can animate. */
   .makerspace-nav {
-    display: none;
+    display: flex;
     position: absolute;
-    top: calc(var(--ms-topbar-h) - 6px);
-    left: 16px;
-    right: 16px;
+    top: 100%;
+    left: 0;
+    right: 0;
     flex-direction: column;
     align-items: stretch;
-    gap: 4px;
-    padding: 12px;
-    border-radius: var(--ms-radius);
-    background: rgba(255, 255, 255, 0.98);
-    border: 1px solid var(--ms-line);
-    box-shadow: var(--ms-shadow-lg);
+    gap: 2px;
+    padding: 10px 16px 16px;
+    background: var(--ms-bg-2);
+    border-bottom: 1px solid var(--ms-ink);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-8px);
+    transition: opacity 0.22s var(--ms-ease), transform 0.22s var(--ms-ease), visibility 0s linear 0.22s;
   }
 
   .makerspace-nav.is-open {
-    display: flex;
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+    transition: opacity 0.22s var(--ms-ease), transform 0.22s var(--ms-ease), visibility 0s;
+  }
+
+  .makerspace-nav a {
+    padding: 12px 4px;
+    font-size: 1.05rem;
+    border-bottom: 1px solid var(--ms-line-soft);
+  }
+
+  .makerspace-nav a::after {
+    display: none;
   }
 
   .makerspace-nav a,
@@ -1715,11 +1953,65 @@ textarea {
     padding-top: 18px;
   }
 
-  .page-header-block,
   .form-shell,
   .form-page {
     padding: 20px 18px;
   }
+
+  .page-header-block.makerspace-panel {
+    padding: 22px 0 20px;
+  }
+
+  .cta-panel {
+    padding: 28px 22px;
+  }
+}
+
+/* ---------- Page transitions ----------
+   Same-site links cross-fade (Chrome/Edge 126+, Safari 18.2+; other browsers
+   just navigate normally). The top bar has its own transition name, so it
+   stays still while the page underneath changes. */
+
+@view-transition {
+  navigation: auto;
+}
+
+::view-transition-old(root) {
+  animation: ms-page-out 0.18s cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+::view-transition-new(root) {
+  animation: ms-page-in 0.32s var(--ms-ease) 0.06s both;
+}
+
+@keyframes ms-page-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes ms-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* ---------- Scroll reveal ----------
+   Only active once makerspace.js adds .ms-reveal-ready, so content is never
+   hidden if JS fails or the browser lacks IntersectionObserver. */
+
+.ms-reveal-ready [data-reveal] {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.6s var(--ms-ease), transform 0.6s var(--ms-ease);
+  transition-delay: var(--reveal-delay, 0s);
+}
+
+.ms-reveal-ready [data-reveal].is-revealed {
+  opacity: 1;
+  transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1727,11 +2019,21 @@ textarea {
     scroll-behavior: auto;
   }
 
-  .info-card,
-  .makerspace-button,
-  .makerspace-action-button,
-  .makerspace-link-button {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
     animation: none !important;
-    transition: none !important;
+  }
+
+  .ms-reveal-ready [data-reveal] {
+    opacity: 1;
+    transform: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
   }
 }

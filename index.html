@@ -5,9 +5,9 @@ permalink: /
 ---
 
 <section class="makerspace-hero">
-  <div class="makerspace-panel hero-copy hero-copy-full">
-    <span class="eyebrow">Student-made ideas</span>
-    <h1>Turn ideas into real objects.</h1>
+  <div class="hero-copy">
+    <span class="eyebrow">Del Norte High School</span>
+    <h1>Turn ideas into <em>real objects.</em></h1>
     <p>
       The Del Norte High School Makerspace club helps students 3D print projects for school clubs,
       classrooms, and personal engineering challenges. We turn digital files into real world objects.
@@ -23,6 +23,11 @@ permalink: /
       <a class="makerspace-link-button" href="{{ '/signin/' | relative_url }}">Sign in</a>
     </div>
   </div>
+
+  <figure class="hero-media">
+    <img src="{{ '/assets/images/makerspace-gallery/race-car.webp' | relative_url }}" alt="Red and black 3D-printed race car model on a desk" width="916" height="688" fetchpriority="high">
+    <figcaption>Printed in the makerspace</figcaption>
+  </figure>
 </section>
 
 <section id="about" class="makerspace-section">
@@ -34,36 +39,36 @@ permalink: /
   </div>
 
   <div class="content-grid">
-    <article class="makerspace-panel info-card">
-      <div class="card-icon" aria-hidden="true">✎</div>
+    <article class="makerspace-panel info-card" data-reveal style="--reveal-delay: 0s">
+      <span class="card-index" aria-hidden="true">01</span>
       <span class="eyebrow">Design support</span>
       <h3>Prototype ideas</h3>
       <p>Students can upload a 3D model or design concept for review before printing begins.</p>
     </article>
 
-    <article class="makerspace-panel info-card">
-      <div class="card-icon" aria-hidden="true">⚙</div>
+    <article class="makerspace-panel info-card" data-reveal style="--reveal-delay: 0.08s">
+      <span class="card-index" aria-hidden="true">02</span>
       <span class="eyebrow">Fast turnaround</span>
       <h3>School printing</h3>
       <p>We manage requests for classroom tools, robotics accessories, demonstration models, and event props.</p>
     </article>
 
-    <article class="makerspace-panel info-card">
-      <div class="card-icon" aria-hidden="true">🛡</div>
+    <article class="makerspace-panel info-card" data-reveal style="--reveal-delay: 0.16s">
+      <span class="card-index" aria-hidden="true">03</span>
       <span class="eyebrow">Safety first</span>
       <h3>Responsible use</h3>
       <p>Every submission is checked for printability, safety, and appropriateness for school use.</p>
     </article>
 
-    <article class="makerspace-panel info-card">
-      <div class="card-icon" aria-hidden="true">✂</div>
+    <article class="makerspace-panel info-card" data-reveal style="--reveal-delay: 0.24s">
+      <span class="card-index" aria-hidden="true">04</span>
       <span class="eyebrow">Coming soon</span>
       <h3>Cricut stickers</h3>
       <p>Cricut stickers coming soon! Watch this space for custom vinyl sticker requests.</p>
     </article>
   </div>
 
-  <div class="about-hero-note">
+  <div class="about-hero-note" data-reveal>
     <strong>Who can use it?</strong>
     Any Del Norte student with a school email can sign in and submit print requests.
     Makerspace staff review every job for quality and safety before it runs.
@@ -80,7 +85,7 @@ permalink: /
   </div>
 
   <div class="gallery-grid">
-    <figure class="makerspace-panel gallery-item">
+    <figure class="makerspace-panel gallery-item" data-reveal>
       <img src="{{ '/assets/images/makerspace-gallery/race-car.webp' | relative_url }}" alt="Red and black 3D-printed open-wheel race car model with rubber-look tires" loading="lazy" width="916" height="688">
       <figcaption>
         <strong>Race car model</strong>
@@ -88,7 +93,7 @@ permalink: /
       </figcaption>
     </figure>
 
-    <figure class="makerspace-panel gallery-item">
+    <figure class="makerspace-panel gallery-item" data-reveal style="--reveal-delay: 0.1s">
       <img src="{{ '/assets/images/makerspace-gallery/articulated-dragon.webp' | relative_url }}" alt="Black articulated 3D-printed dragon with white eyes lying on a wooden table" loading="lazy" width="2000" height="898">
       <figcaption>
         <strong>Articulated dragon</strong>
@@ -99,7 +104,7 @@ permalink: /
 </section>
 
 <section class="makerspace-cta">
-  <div class="cta-panel">
+  <div class="cta-panel" data-reveal>
     <div>
       <span class="eyebrow">Next step</span>
       <h3>Ready to print something?</h3>
