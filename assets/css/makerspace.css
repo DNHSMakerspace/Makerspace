@@ -558,6 +558,11 @@ textarea {
   object-fit: cover;
 }
 
+/* Crouton sits left of center in a wide photo; keep him in the crop. */
+.hero-media img.hero-media-crouton {
+  object-position: 39% 45%;
+}
+
 .hero-media figcaption {
   position: absolute;
   left: 16px;
