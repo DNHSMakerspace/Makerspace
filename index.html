@@ -6,24 +6,28 @@ permalink: /
 
 <section class="makerspace-hero" aria-labelledby="heroTitle">
   <div class="hero-copy">
-    <span class="hero-tag">Del Norte High School · Student makerspace</span>
-    <h1 id="heroTitle">Turn ideas into <em>real objects.</em></h1>
-    <p>
-      The Del Norte High School Makerspace club helps students 3D print projects for school clubs,
-      classrooms, and personal engineering challenges. We turn digital files into real world objects.
-    </p>
-
-    <div class="hero-actions">
-      <a class="makerspace-button" href="{{ '/submit/' | relative_url }}">Submit a print request</a>
-      <a class="makerspace-link-button" href="{{ '/requests/' | relative_url }}">My requests</a>
-      <a class="makerspace-link-button" href="{{ '/signin/' | relative_url }}">Sign in</a>
+    <div class="hero-heading">
+      <span class="hero-tag">Del Norte High School · Student makerspace</span>
+      <h1 id="heroTitle">Turn ideas into <em>real objects.</em></h1>
     </div>
+    <div class="hero-body">
+      <p>
+        The Del Norte High School Makerspace club helps students 3D print projects for school clubs,
+        classrooms, and personal engineering challenges. We turn digital files into real world objects.
+      </p>
 
-    <p class="hero-banner" role="status"><strong>Coming soon</strong> Cricut stickers!</p>
+      <div class="hero-actions">
+        <a class="makerspace-button" href="{{ '/submit/' | relative_url }}">Submit a print request</a>
+        <a class="makerspace-link-button" href="{{ '/requests/' | relative_url }}">My requests</a>
+        <a class="makerspace-link-button" href="{{ '/signin/' | relative_url }}" data-auth-area="signed-out">Sign in</a>
+      </div>
+
+      <p class="hero-banner" role="status"><strong>Coming soon</strong> Cricut stickers!</p>
+    </div>
   </div>
 
   <figure class="hero-media">
-    <img class="hero-media-crouton" src="{{ '/assets/images/makerspace-gallery/articulated-dragon.webp' | relative_url }}" alt="Crouton, a black articulated 3D-printed dragon with white eyes, on a wooden table" width="2000" height="898" fetchpriority="high">
+    <img class="hero-media-crouton" src="{{ '/assets/images/makerspace-gallery/crouton-hero.jpg' | relative_url }}" alt="Crouton, a black articulated 3D-printed dragon with white eyes, on a wooden table" width="1550" height="898" fetchpriority="high">
     <figcaption>Crouton · articulated dragon, PLA</figcaption>
   </figure>
 
@@ -35,10 +39,6 @@ permalink: /
     <div>
       <dt>Files</dt>
       <dd>STL or 3MF, up to 20 MB</dd>
-    </div>
-    <div>
-      <dt>Review</dt>
-      <dd>Every job is staff-approved</dd>
     </div>
   </dl>
 </section>

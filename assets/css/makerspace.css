@@ -435,15 +435,17 @@ textarea {
 
 /* ---------- Homepage hero ---------- */
 
-/* A framed "spec sheet": copy on the left, photo flush to the right edge,
-   and a strip of print specs along the bottom. Sentence-case headline at
-   normal width, so it reads differently from the condensed section titles. */
+/* A framed "spec sheet": a full-width photo band, the copy in two columns
+   under it, and a strip of print specs along the bottom. The photo is wide
+   on purpose: Crouton is long, and a squarer crop always cut him off.
+   Sentence-case headline at normal width, unlike the condensed section titles. */
 .makerspace-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  grid-template-columns: minmax(0, 1fr);
   grid-template-areas:
-    "copy media"
-    "specs specs";
+    "media"
+    "copy"
+    "specs";
   margin-top: 12px;
   border: 1px solid var(--ms-ink);
   border-radius: var(--ms-radius-lg);
@@ -454,10 +456,11 @@ textarea {
 .hero-copy {
   grid-area: copy;
   position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 56px 52px 48px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  align-items: end;
+  gap: 24px 56px;
+  padding: 44px 48px 40px;
   /* Print-bed dot grid, kept faint so the copy stays the focus. */
   background-image: radial-gradient(rgba(22, 24, 27, 0.13) 1px, transparent 1.2px);
   background-size: 22px 22px;
@@ -488,7 +491,7 @@ textarea {
 }
 
 .hero-copy h1 {
-  margin: 22px 0 18px;
+  margin: 20px 0 0;
   font-size: clamp(2.6rem, 5.2vw, 4.3rem);
   font-stretch: 100%;
   font-weight: 700;
@@ -506,7 +509,7 @@ textarea {
   text-underline-offset: 0.14em;
 }
 
-.hero-copy > p {
+.hero-body > p {
   margin: 0;
   max-width: 32rem;
   font-size: 1.06rem;
@@ -518,10 +521,10 @@ textarea {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  margin-top: 30px;
+  margin-top: 24px;
 }
 
-.hero-copy > .hero-banner {
+.hero-body > .hero-banner {
   margin-top: 22px;
   display: flex;
   align-items: center;
@@ -546,21 +549,21 @@ textarea {
   grid-area: media;
   position: relative;
   margin: 0;
-  min-height: 100%;
-  border-left: 1px solid var(--ms-ink);
+  border-bottom: 1px solid var(--ms-ink);
 }
 
 .hero-media img {
   display: block;
   width: 100%;
-  height: 100%;
-  min-height: 360px;
+  height: auto;
+  aspect-ratio: 21 / 8;
   object-fit: cover;
 }
 
-/* Crouton sits left of center in a wide photo; keep him in the crop. */
+/* crouton-hero.jpg is pre-cropped so Crouton sits in the middle
+   horizontally; aim the vertical crop a little high, where his body is. */
 .hero-media img.hero-media-crouton {
-  object-position: 39% 45%;
+  object-position: 50% 30%;
 }
 
 .hero-media figcaption {
@@ -579,7 +582,7 @@ textarea {
 .hero-specs {
   grid-area: specs;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   margin: 0;
   border-top: 1px solid var(--ms-ink);
 }
@@ -1937,25 +1940,12 @@ h3.request-subhead:first-child {
     grid-template-columns: 1fr 1fr;
   }
 
-  .makerspace-hero {
-    grid-template-columns: 1fr;
-    grid-template-areas:
-      "media"
-      "copy"
-      "specs";
-  }
-
-  .hero-media {
-    border-left: 0;
-    border-bottom: 1px solid var(--ms-ink);
-  }
-
   .hero-media img {
-    min-height: 0;
     aspect-ratio: 16 / 10;
   }
 
   .hero-copy {
+    grid-template-columns: 1fr;
     padding: 32px 24px 30px;
   }
 

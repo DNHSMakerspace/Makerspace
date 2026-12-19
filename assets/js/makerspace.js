@@ -56,7 +56,7 @@
   // "this network can't reach the server at all".
   const SERVER_UNREACHABLE_HINT =
     'Still not connecting after a few minutes — this network may be blocking the server, or the server may be down. Try again later or a different network.';
-  const CACHE_BUST = 'ms37';
+  const CACHE_BUST = 'ms38';
   const DECLINED_MESSAGE = 'Go to the library to know why';
   // Must match makerspace_backend/model_files.py MAX_MODEL_BYTES.
   const MAX_MODEL_BYTES = 20 * 1024 * 1024;
@@ -149,6 +149,32 @@
       { id: 'inv-pla-matte-charcoal', name: 'PLA matte charcoal', material: 'PLA' },
       { id: 'inv-petg-black', name: 'PETG black', material: 'PETG' }
     ];
+  }
+
+  // Inventory names arrive in mixed styles ("Black", "PETG black",
+  // "PLA basic purple"). The material already shows as its own tag, so drop
+  // a repeated material prefix and capitalize each word:
+  // "PETG black" -> "Black", "PLA basic purple" -> "Basic Purple".
+  function inventoryDisplayName(name, material) {
+    const original = String(name || '').trim().replace(/\s+/g, ' ');
+    let text = original;
+    if (material) {
+      const prefix = String(material).toLowerCase() + ' ';
+      if (text.toLowerCase().startsWith(prefix) && text.length > prefix.length) {
+        text = text.slice(prefix.length);
+      }
+    }
+    return text
+      .split(' ')
+      .map((word) => (word ? word.charAt(0).toUpperCase() + word.slice(1).toLowerCase() : word))
+      .join(' ');
+  }
+
+  // Identity for matching colors across naming styles. "Basic" is the
+  // default finish, so "Basic Orange" and "Orange" are the same filament.
+  function inventoryKey(item) {
+    const color = inventoryDisplayName(item.name, item.material).toLowerCase().replace(/^basic /, '');
+    return `${item.material || ''}|${color}`;
   }
 
   function defaultState() {
@@ -489,7 +515,8 @@
     if (user.role !== 'admin') {
       return { ok: false, reason: 'not-admin' };
     }
-    const text = buildInventoryAnnouncement(action, item.name);
+    const label = `${item.material ? item.material + ' ' : ''}${inventoryDisplayName(item.name, item.material)}`;
+    const text = buildInventoryAnnouncement(action, label);
 
     if (API_BASE) {
       try {
@@ -715,7 +742,9 @@
     const opts = options || {};
     const status = item.status || 'Pending';
     const statusClass = status.toLowerCase();
-    const colorLabel = item.color || item.dimensions || 'See uploaded file';
+    const colorLabel = item.color
+      ? inventoryDisplayName(item.color, item.material)
+      : (item.dimensions || 'See uploaded file');
     return `
       <article class="request-item${opts.history ? ' is-history' : ''}" data-request-id="${item.id}">
         <div class="request-item-header">
@@ -1084,19 +1113,19 @@
     const stocked = new Set(
       inventory
         .filter((item) => item.inStock !== false)
-        .map((item) => `${item.material || ''}|${item.name}`)
+        .map(inventoryKey)
     );
     // Known colors = defaults ∪ admin-added items, so a flagged-out custom
     // color shows up here too (catalog-only matching would miss it).
     const known = new Map();
-    defaultInventory().forEach((entry) => known.set(`${entry.material || ''}|${entry.name}`, entry));
-    inventory.forEach((entry) => known.set(`${entry.material || ''}|${entry.name}`, entry));
+    defaultInventory().forEach((entry) => known.set(inventoryKey(entry), entry));
+    inventory.forEach((entry) => known.set(inventoryKey(entry), entry));
     const byMaterial = new Map();
 
     known.forEach((entry, key) => {
       if (stocked.has(key)) return;
       if (!byMaterial.has(entry.material)) byMaterial.set(entry.material, []);
-      byMaterial.get(entry.material).push(entry.name);
+      byMaterial.get(entry.material).push(inventoryDisplayName(entry.name, entry.material));
     });
 
     ALLOWED_MATERIALS.forEach((material) => {
@@ -1181,7 +1210,7 @@
     items.forEach((item) => {
       const option = document.createElement('option');
       option.value = item.name;
-      option.textContent = item.name;
+      option.textContent = inventoryDisplayName(item.name, item.material);
       select.appendChild(option);
     });
 
@@ -1212,7 +1241,7 @@
 
     container.innerHTML = items.map((item) => {
       const inStock = item.inStock !== false;
-      const label = escapeHtml(item.name || 'Unnamed');
+      const label = escapeHtml(inventoryDisplayName(item.name, item.material) || 'Unnamed');
       return `
       <div class="inventory-item${inStock ? '' : ' is-out-of-stock'}">
         <div class="inventory-item-main">
@@ -1232,7 +1261,7 @@
     if (!query) return true;
     const q = query.toLowerCase();
     const stockWords = item.inStock === false ? 'out of stock' : 'in stock';
-    return [item.name, item.material, stockWords]
+    return [item.name, inventoryDisplayName(item.name, item.material), item.material, stockWords]
       .some((value) => (value || '').toString().toLowerCase().includes(q));
   }
 
@@ -1661,8 +1690,8 @@
         }
 
         const data = new FormData(form);
-        const name = (data.get('name') || '').toString().trim();
         const material = (data.get('material') || '').toString().trim();
+        const name = inventoryDisplayName((data.get('name') || '').toString(), material);
 
         if (!name || !material) {
           showAlert('#inventoryAlert', 'Enter a color/stock name and choose a material.', 'error');
@@ -1674,16 +1703,16 @@
           return;
         }
 
+        // "PETG black" and a PETG "Black" are the same color.
+        const newKey = inventoryKey({ name, material });
+        if ((readState().inventory || []).some((item) => inventoryKey(item) === newKey)) {
+          showAlert('#inventoryAlert', 'That color is already listed for this material.', 'error');
+          return;
+        }
+
         if (!API_BASE) {
           const state = readState();
           state.inventory = state.inventory || [];
-          const duplicate = state.inventory.some(
-            (item) => item.name.toLowerCase() === name.toLowerCase() && item.material === material
-          );
-          if (duplicate) {
-            showAlert('#inventoryAlert', 'That color is already listed for this material.', 'error');
-            return;
-          }
           state.inventory.push({
             id: `inv-${Date.now()}`,
             name,
@@ -1747,7 +1776,7 @@
         refreshColorOptionsFromForm();
         const announce = await announceInventoryChange(action, { name: item.name, material: item.material }, actor);
         renderInventoryFeed();
-        showAlert('#inventoryAlert', `${item.name} marked ${inStock ? 'in stock' : 'out of stock'} on this device only (shared server offline). ${inventoryAnnounceLabel(announce)}`, announce && announce.ok ? 'success' : 'error');
+        showAlert('#inventoryAlert', `${inventoryDisplayName(item.name, item.material)} marked ${inStock ? 'in stock' : 'out of stock'} on this device only (shared server offline). ${inventoryAnnounceLabel(announce)}`, announce && announce.ok ? 'success' : 'error');
         return;
       }
 
@@ -1761,7 +1790,7 @@
         refreshColorOptionsFromForm();
         const announce = await announceInventoryChange(action, { name: item.name, material: item.material }, actor);
         renderInventoryFeed();
-        showAlert('#inventoryAlert', `${item.name} marked ${inStock ? 'in stock' : 'out of stock'}. ${inventoryAnnounceLabel(announce)}`, announce && announce.ok ? 'success' : 'error');
+        showAlert('#inventoryAlert', `${inventoryDisplayName(item.name, item.material)} marked ${inStock ? 'in stock' : 'out of stock'}. ${inventoryAnnounceLabel(announce)}`, announce && announce.ok ? 'success' : 'error');
       } catch (error) {
         // Rebuild from last-known state so the slider snaps back.
         renderInventoryList();
