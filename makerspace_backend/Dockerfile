@@ -4,6 +4,7 @@ WORKDIR /app
 
 # Build context is makerspace_backend/ (Render rootDir).
 COPY server.py ./server.py
+COPY model_files.py ./model_files.py
 RUN mkdir -p /app/data
 
 ENV MAKERSPACE_API_PORT=8787

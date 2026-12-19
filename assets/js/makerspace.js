@@ -43,12 +43,6 @@
   let stateCache = null;
   let apiHealthy = null;
   let apiStatusKind = ''; // '', 'ok', 'waking', 'blocked'
-  // Chats the user opened and has not closed yet. Survives list re-renders
-  // (10s poll, status changes, member edits) so a chat only closes on user action.
-  const openChatIds = new Set();
-  // requestId -> 'sending' | 'failed'. Rendered under the Send button so a
-  // slow network round-trip is visible instead of looking like a dead tap.
-  const chatSendStatus = {};
 
   // Single student-facing copy when the shared Render API is down or waking up.
   const SERVER_DOWN_MESSAGE =
@@ -59,7 +53,11 @@
   // "this network can't reach the server at all".
   const SERVER_UNREACHABLE_HINT =
     'Still not connecting after a few minutes — this network may be blocking the server, or the server may be down. Try again later or a different network.';
-  const CACHE_BUST = 'ms33';
+  const CACHE_BUST = 'ms35';
+  const DECLINED_MESSAGE = 'Go to the library to know why';
+  // Must match makerspace_backend/model_files.py MAX_MODEL_BYTES.
+  const MAX_MODEL_BYTES = 20 * 1024 * 1024;
+  const MODEL_UPLOAD_TIMEOUT_MS = 120000;
   let hydrateFailures = 0;
   function isServerDownError(error) {
     if (!error) return false;
@@ -453,13 +451,7 @@
     return item.email === user.email;
   }
 
-  function findChatByRequest(requestId) {
-    const state = readState();
-    return (state.chats || []).find((c) => c.requestId === requestId) || null;
-  }
-
-  // Request chat: Flask microblog first (guest auth, no OCS login).
-  // Auth/inventory/members stay on makerspace_backend. localStorage is only a cache.
+  // Flask microblog adapter: localhost fallback for inventory announcements.
   function microblogChat() {
     return (typeof window !== 'undefined' && window.MakerspaceMicroblogChat) || null;
   }
@@ -533,6 +525,11 @@
     }
   }
 
+  // Matches the text buildInventoryAnnouncement produces.
+  function isAutomaticInventoryAnnouncement(text) {
+    return /^.+ (was added|is out of stock|is back in stock)\.$/.test(String(text || '').trim());
+  }
+
   function inventoryAnnounceLabel(result) {
     if (result && result.ok) {
       return 'Posted to the shared stock chat.';
@@ -584,29 +581,16 @@
     }
   }
 
-  function setInventoryFeedStatus(message, type) {
-    const status = document.getElementById('inventoryFeedStatus');
-    if (!status) return;
-    status.textContent = message || '';
-    status.classList.remove('is-success', 'is-error');
-    if (type === 'success') status.classList.add('is-success');
-    if (type === 'error') status.classList.add('is-error');
-  }
-
   function renderInventoryFeed() {
     const container = document.getElementById('inventoryFeed');
     if (!container) return;
 
+    // Read-only for everyone: the only posts are the automatic
+    // announcements sent when an admin changes inventory.
     const user = currentUser();
-    const isAdmin = !!(user && user.role === 'admin');
-    const form = document.getElementById('inventoryFeedForm');
-    const input = document.getElementById('inventoryFeedInput');
-    // Students can read stock updates; only admins get the post form.
-    if (form) form.hidden = !isAdmin;
 
     if (!user) {
       container.innerHTML = '<div class="makerspace-empty">Sign in with your makerspace account to view inventory updates.</div>';
-      setInventoryFeedStatus('');
       return;
     }
 
@@ -622,28 +606,27 @@
             <button type="button" class="makerspace-action-button" data-api-retry>Retry connection</button>
           `;
           setApiStatus('waking', SERVER_DOWN_MESSAGE);
-          setInventoryFeedStatus('Server offline — wait about a minute, then tap Retry connection.', 'error');
           return;
         }
         if (reason === 'not-signed-in' || reason === 'no-api') {
           target.innerHTML = '<div class="makerspace-empty">Sign in with your makerspace account to view inventory updates.</div>';
-          setInventoryFeedStatus('');
-          return;
+              return;
         }
         target.innerHTML = `
           <div class="makerspace-empty">Couldn’t load updates.</div>
           <button type="button" class="makerspace-action-button" data-api-retry>Retry connection</button>
         `;
-        setInventoryFeedStatus('Load failed — tap Retry connection.', 'error');
         return;
       }
-      if (!result.messages || !result.messages.length) {
-        target.innerHTML = isAdmin
-          ? '<div class="makerspace-empty">No updates yet. Add or remove inventory, or post the first stock note above.</div>'
-          : '<div class="makerspace-empty">No inventory updates yet.</div>';
+      // Old hand-typed notes stay in the shared topic; only show automatic ones.
+      const automatic = (result.messages || []).filter(function (message) {
+        return isAutomaticInventoryAnnouncement(message.text);
+      });
+      if (!automatic.length) {
+        target.innerHTML = '<div class="makerspace-empty">No inventory updates yet.</div>';
         return;
       }
-      const items = result.messages.slice().reverse().slice(0, 4);
+      const items = automatic.slice().reverse().slice(0, 4);
       target.innerHTML = items.map(function (message) {
         const when = message.ts ? new Date(message.ts).toLocaleString() : '';
         return `
@@ -660,304 +643,7 @@
       const target = document.getElementById('inventoryFeed');
       if (!target) return;
       target.innerHTML = '<div class="makerspace-empty">Unable to load inventory updates right now.</div>';
-      setInventoryFeedStatus('Load failed.', 'error');
     });
-  }
-
-  async function postInventoryUpdate(text) {
-    const user = currentUser();
-    if (!user) {
-      return { ok: false, reason: 'not-signed-in' };
-    }
-    if (user.role !== 'admin') {
-      return { ok: false, reason: 'not-admin' };
-    }
-    const trimmed = String(text || '').trim();
-    if (!trimmed) {
-      return { ok: false, reason: 'empty' };
-    }
-
-    // Production/github.io: only the makerspace API proxy (Flask CORS will fail).
-    if (API_BASE) {
-      try {
-        const data = await apiFetchWithRetry('/api/inventory-feed', {
-          method: 'POST',
-          body: JSON.stringify({ message: trimmed, topic: inventoryTopic() })
-        }, 1);
-        if (data && data.ok) return { ok: true };
-        return { ok: false, reason: 'flask-rejected' };
-      } catch (error) {
-        console.warn('Inventory feed proxy post failed.', error);
-        return { ok: false, reason: (error && error.code) || 'network' };
-      }
-    }
-
-    if (!directFlaskAllowed()) {
-      return { ok: false, reason: 'no-api' };
-    }
-
-    const mb = microblogChat();
-    if (!mb || !mb.sendMessageToTopic) {
-      return { ok: false, reason: 'chat-unavailable' };
-    }
-    try {
-      const sent = await mb.sendMessageToTopic(inventoryTopic(), trimmed, user.name || 'Staff', user);
-      if (sent) return { ok: true };
-      return { ok: false, reason: 'flask-rejected' };
-    } catch (error) {
-      console.warn('Inventory update post failed:', error);
-      return { ok: false, reason: 'network' };
-    }
-  }
-
-  function attachInventoryFeedForm() {
-    const form = document.getElementById('inventoryFeedForm');
-    const input = document.getElementById('inventoryFeedInput');
-    if (!form || !input) return;
-
-    form.addEventListener('submit', async function (event) {
-      event.preventDefault();
-      const user = currentUser();
-      if (!user) {
-        setInventoryFeedStatus('Sign in first.', 'error');
-        return;
-      }
-      if (user.role !== 'admin') {
-        setInventoryFeedStatus('Only admins can post inventory updates.', 'error');
-        return;
-      }
-
-      const text = input.value;
-      const result = await postInventoryUpdate(text);
-      if (!result.ok) {
-        if (result.reason === 'not-admin') {
-          setInventoryFeedStatus('Only admins can post inventory updates.', 'error');
-        } else if (result.reason === 'not-signed-in') {
-          setInventoryFeedStatus('Sign in first.', 'error');
-        } else if (result.reason === 'chat-unavailable') {
-          setInventoryFeedStatus(`Chat script missing — hard-refresh (?v=${CACHE_BUST}).`, 'error');
-        } else if (result.reason === 'empty') {
-          setInventoryFeedStatus('Type an update first.', 'error');
-        } else if (result.reason === 'NETWORK' || result.reason === 'network') {
-          setInventoryFeedStatus(`Inventory update not posted — ${SERVER_DOWN_MESSAGE} ${SERVER_DOWN_HINT}`, 'error');
-          setApiStatus('waking', SERVER_DOWN_MESSAGE);
-        } else if (result.reason === 'no-api') {
-          setInventoryFeedStatus('Shared server not configured — hard-refresh the page, then try again.', 'error');
-        } else if (result.reason === 'flask-rejected') {
-          setInventoryFeedStatus('Server rejected the post. Only admins can post inventory updates, or check network / makerspace API.', 'error');
-        } else {
-          setInventoryFeedStatus('Post failed — check network / makerspace API, then try again.', 'error');
-        }
-        return;
-      }
-
-      input.value = '';
-      setInventoryFeedStatus('Posted — synced to the shared inventory chat.', 'success');
-      renderInventoryFeed();
-    });
-  }
-
-  function springChat() {
-    return (typeof window !== 'undefined' && window.MakerspaceSpringChat) || null;
-  }
-
-  function chatBackendLabel() {
-    // Production + localhost with makerspace API configured: chats go through
-    // makerspace_backend (Render) → Flask microblog server-side (no CORS).
-    if (API_BASE) return 'api';
-    const mb = microblogChat();
-    if (mb && mb.isAvailable && mb.isAvailable()) return 'chat';
-    const spring = springChat();
-    if (spring && spring.isConnected && spring.isConnected()) return 'spring';
-    return 'device';
-  }
-
-  function upsertLocalChatMessage(requestId, message) {
-    const state = readState();
-    state.chats = state.chats || [];
-    let chat = state.chats.find((c) => c.requestId === requestId);
-    if (!chat) {
-      const request = (state.requests || []).find((item) => item.id === requestId);
-      chat = {
-        id: `chat-${requestId}`,
-        requestId,
-        participants: withAdminParticipants(state, request ? [request.email] : []),
-        messages: []
-      };
-      state.chats.unshift(chat);
-    }
-    const key = `${message.sender}|${message.ts}|${message.text}`;
-    const exists = (chat.messages || []).some((m) => `${m.sender}|${m.ts}|${m.text}` === key);
-    if (!exists) chat.messages.push(message);
-    writeState(state);
-    return chat;
-  }
-
-  function removeLocalChatMessage(requestId, message) {
-    const state = readState();
-    const chat = (state.chats || []).find((c) => c.requestId === requestId);
-    if (!chat || !Array.isArray(chat.messages)) return;
-    const key = `${message.sender}|${message.ts}|${message.text}`;
-    chat.messages = chat.messages.filter((m) => `${m.sender}|${m.ts}|${m.text}` !== key);
-    writeState(state);
-  }
-
-  function mergeRemoteChatMessages(requestId, messages) {
-    const state = readState();
-    const chat = (state.chats || []).find((c) => c.requestId === requestId);
-    const local = chat && Array.isArray(chat.messages) ? chat.messages : [];
-    const remote = messages || [];
-
-    // The same send arrives under different timestamps (optimistic client
-    // ts, API durable ts, Flask post ts). Claim closest local twins for the
-    // remote copies within 2 minutes — phase 1 claims against the ORIGINAL
-    // list so two legitimately identical rapid messages still both survive.
-    const toRemove = new Set();
-    remote.forEach((m) => {
-      let match = null;
-      let matchDelta = Infinity;
-      local.forEach((entry) => {
-        if (toRemove.has(entry)) return;
-        if (entry.sender !== m.sender || entry.text !== m.text) return;
-        const delta = Math.abs(entry.ts - m.ts);
-        if (delta < matchDelta) {
-          matchDelta = delta;
-          match = entry;
-        }
-      });
-      if (match && matchDelta <= 120000) toRemove.add(match);
-    });
-    if (toRemove.size && chat) {
-      chat.messages = local.filter((entry) => !toRemove.has(entry));
-    }
-
-    remote.forEach((m) => {
-      upsertLocalChatMessage(requestId, {
-        sender: m.sender,
-        senderEmail: m.senderEmail || null,
-        text: m.text,
-        ts: m.ts
-      });
-    });
-  }
-
-  function requestChatTopic(requestId) {
-    return 'makerspace-request-' + String(requestId || '').replace(/[^\w.-]/g, '');
-  }
-
-  async function loadSharedChatForRequest(requestId) {
-    const user = currentUser();
-    const topic = requestChatTopic(requestId);
-
-    // Production/github.io: only the makerspace API proxy (Flask CORS will fail).
-    if (API_BASE) {
-      try {
-        const data = await apiFetchWithRetry('/api/microblog?topic=' + encodeURIComponent(topic), null, 1);
-        if (data && Array.isArray(data.messages)) {
-          mergeRemoteChatMessages(requestId, data.messages);
-          return true;
-        }
-      } catch (error) {
-        console.warn('Makerspace chat proxy load failed.', error);
-        return false;
-      }
-    }
-
-    if (!directFlaskAllowed()) return false;
-
-    const mb = microblogChat();
-    if (mb && mb.loadMessagesForRequest) {
-      try {
-        const result = await mb.loadMessagesForRequest(requestId, user);
-        if (result && result.ok) {
-          mergeRemoteChatMessages(requestId, result.messages);
-          return true;
-        }
-      } catch (error) { /* fall through */ }
-    }
-    const spring = springChat();
-    if (spring && spring.loadMessagesForRequest) {
-      try {
-        const result = await spring.loadMessagesForRequest(requestId);
-        if (result && result.ok) {
-          mergeRemoteChatMessages(requestId, result.messages);
-          return true;
-        }
-      } catch (error) { /* fall through */ }
-    }
-    return false;
-  }
-
-  async function ensureSharedChatReady() {
-    const user = currentUser();
-    // API path does proxy auth server-side; only warm Flask on localhost.
-    if (API_BASE) return true;
-    if (!directFlaskAllowed()) return false;
-    let ready = false;
-    const mb = microblogChat();
-    if (mb && mb.ensureGuestAuth) {
-      try {
-        if (await mb.ensureGuestAuth(user)) ready = true;
-      } catch (error) { /* try spring */ }
-    }
-    const spring = springChat();
-    if (spring && spring.connect) {
-      try {
-        if (await spring.connect()) ready = true;
-      } catch (error) { /* already have microblog */ }
-    }
-    return ready;
-  }
-
-  // Returns { ok, networkFail?, error? } so the caller can tell "server
-  // unreachable" (skip slow fallbacks, show the waking banner) from a
-  // rejected request.
-  async function sendSharedChatMessage(requestId, text, user) {
-    const topic = requestChatTopic(requestId);
-
-    // Production/github.io: only the makerspace API proxy (Flask CORS will fail).
-    // Server dual-writes Flask (school shared chat) + makerspace_backend chats.
-    if (API_BASE) {
-      try {
-        const data = await apiFetchWithRetry('/api/microblog', {
-          method: 'POST',
-          body: JSON.stringify({
-            topic,
-            message: text,
-            sender: user.name
-          })
-        }, 1);
-        if (data && data.ok) return { ok: true };
-      } catch (error) {
-        console.warn('Makerspace chat proxy send failed.', error);
-        return { ok: false, networkFail: isServerDownError(error), error };
-      }
-    }
-
-    if (!directFlaskAllowed()) return { ok: false };
-
-    const mb = microblogChat();
-    if (mb && mb.sendMessage) {
-      try {
-        if (await mb.sendMessage(requestId, text, user.name, user)) return { ok: true };
-      } catch (error) { /* fall through */ }
-    }
-    const spring = springChat();
-    if (spring && spring.isConnected && spring.isConnected() && spring.sendMessage) {
-      if (spring.sendMessage(requestId, text, user.name)) return { ok: true };
-    }
-    return { ok: false };
-  }
-
-  function adminEmails(state) {
-    return (state.users || [])
-      .filter((user) => user && user.role === 'admin')
-      .map((user) => user.email)
-      .filter(Boolean);
-  }
-
-  function withAdminParticipants(state, emails) {
-    return Array.from(new Set([...(emails || []), ...adminEmails(state)]));
   }
 
   function escapeHtml(str) {
@@ -970,15 +656,12 @@
     const opts = options || {};
     const status = item.status || 'Pending';
     const statusClass = status.toLowerCase();
-    const isOpen = openChatIds.has(item.id);
-    const chatLabel = isOpen ? 'Hide chat' : (opts.history ? 'Message admin' : 'Chat with admin');
-    const scope = opts.scope || 'user';
     const colorLabel = item.color || item.dimensions || 'See uploaded file';
     return `
-      <article class="request-item${opts.history ? ' is-history' : ''}" data-request-card data-request-id="${item.id}" tabindex="0" role="button" aria-label="Open admin chat for ${escapeHtml(item.projectName || 'print request')}">
+      <article class="request-item${opts.history ? ' is-history' : ''}" data-request-id="${item.id}">
         <div class="request-item-header">
           <h3>${escapeHtml(item.projectName || 'Unnamed request')}</h3>
-          <span class="makerspace-badge ${statusClass}">${escapeHtml(status)}</span>
+          <span class="makerspace-badge ${statusClass}">${escapeHtml(requestStatusLabel(status))}</span>
         </div>
         <div class="request-meta">
           <span>By: ${escapeHtml(item.name || '')}</span>
@@ -990,13 +673,28 @@
           <span>Upload: ${escapeHtml(item.fileName || 'No file uploaded')}</span>
           <span>Needed by: ${escapeHtml(item.deadline || 'Flexible')}</span>
         </div>
-        <div class="request-actions">
-          <button type="button" class="makerspace-link-button request-chat-btn" data-chat-toggle data-request-id="${item.id}">${chatLabel}</button>
-          <span class="request-hint">Click the request to open chat</span>
-        </div>
-        <div class="chat-area" data-chat-area="${item.id}" data-chat-scope="${scope}" hidden></div>
+        ${requestDecisionNoteHtml(status)}
       </article>
     `;
+  }
+
+  // Students see the admin's yes/no as Accepted / Declined.
+  function requestStatusLabel(status) {
+    const normalized = normalizeStatus(status);
+    if (normalized === 'approved') return 'Accepted';
+    if (normalized === 'rejected') return 'Declined';
+    return status;
+  }
+
+  function requestDecisionNoteHtml(status) {
+    const normalized = normalizeStatus(status);
+    if (normalized === 'rejected') {
+      return `<p class="request-decision-note is-declined">${escapeHtml(DECLINED_MESSAGE)}</p>`;
+    }
+    if (normalized === 'approved') {
+      return '<p class="request-decision-note is-accepted">Your request was accepted. We’ll print it soon.</p>';
+    }
+    return '<p class="request-decision-note">Waiting for an admin to accept or decline.</p>';
   }
 
   function renderAdminRequests() {
@@ -1005,11 +703,9 @@
 
     const state = readState();
     const openJobs = state.requests.filter((item) => isActiveStatus(item.status));
-    const chatSnaps = snapshotOpenChats();
 
     if (!openJobs.length) {
       container.innerHTML = '<div class="makerspace-empty">There are no open print jobs right now.</div>';
-      restoreOpenChats(chatSnaps);
       return;
     }
 
@@ -1017,12 +713,15 @@
       const status = item.status || 'Pending';
       const statusClass = status.toLowerCase();
       const normalized = normalizeStatus(status);
-      const isActive = normalized === 'pending' || normalized === 'approved';
+      const actionsHtml = normalized === 'pending'
+        ? `<button type="button" class="approve" data-action="accept" data-request-id="${item.id}">Accept</button>
+            <button type="button" class="reject" data-action="reject" data-request-id="${item.id}">Decline</button>`
+        : `<button type="button" class="complete" data-action="complete" data-request-id="${item.id}">Complete request</button>`;
       return `
         <article class="admin-item" data-request-card data-request-id="${item.id}">
           <div class="admin-item-header">
             <h3>${escapeHtml(item.projectName || 'Unnamed request')}</h3>
-            <span class="makerspace-badge ${statusClass}">${escapeHtml(status)}</span>
+            <span class="makerspace-badge ${statusClass}">${escapeHtml(requestStatusLabel(status))}</span>
           </div>
           <div class="admin-meta">
             <span>${escapeHtml(item.name || '')}</span>
@@ -1032,18 +731,12 @@
           </div>
           <p>${escapeHtml(item.description || 'No description provided.')}</p>
           <div class="admin-actions">
-            ${isActive ? `<button type="button" class="complete" data-action="complete" data-request-id="${item.id}">Complete request</button>` : ''}
-            ${isActive ? `<button type="button" class="reject" data-action="reject" data-request-id="${item.id}">Reject</button>` : ''}
+            ${actionsHtml}
+            <button type="button" class="makerspace-link-button model-preview-button" data-model-preview data-request-id="${item.id}">Preview model</button>
           </div>
-          <div class="request-actions">
-            <button type="button" class="makerspace-link-button request-chat-btn" data-chat-toggle data-request-id="${item.id}">${openChatIds.has(item.id) ? 'Hide chat' : 'Chat with student'}</button>
-            <span class="request-hint">Click the request to open chat</span>
-          </div>
-          <div class="chat-area" data-chat-area="${item.id}" data-chat-scope="admin" hidden></div>
         </article>
       `;
     }).join('');
-    restoreOpenChats(chatSnaps);
   }
 
   function renderRequestLists() {
@@ -1054,7 +747,6 @@
     const emptyEl = document.getElementById('requestsEmpty');
     const state = readState();
     const user = currentUser();
-    const chatSnaps = snapshotOpenChats();
 
     if (!user) {
       listEl.innerHTML = '';
@@ -1073,18 +765,17 @@
 
     const visible = state.requests.filter((item) => canViewRequest(item, user));
     const active = visible.filter((item) => isActiveStatus(item.status));
-    const history = visible.filter((item) => isHistoryStatus(item.status));
+    const history = visible.filter((item) => isHistoryStatus(item.status) || normalizeStatus(item.status) === 'rejected');
 
     listEl.innerHTML = active.length
-      ? active.map((item) => buildRequestMarkup(item, { history: false, scope: 'active' })).join('')
+      ? active.map((item) => buildRequestMarkup(item, { history: false })).join('')
       : '<div class="makerspace-empty">No active print requests.</div>';
 
     if (historyEl) {
       historyEl.innerHTML = history.length
-        ? history.map((item) => buildRequestMarkup(item, { history: true, scope: 'history' })).join('')
+        ? history.map((item) => buildRequestMarkup(item, { history: true })).join('')
         : '<div class="makerspace-empty">No print history yet.</div>';
     }
-    restoreOpenChats(chatSnaps);
   }
 
   function updateSignedInState() {
@@ -2032,6 +1723,10 @@
         showAlert('#requestAlert', 'File must be an STL (.stl) or 3MF (.3mf).', 'error');
         return;
       }
+      if (file.size > MAX_MODEL_BYTES) {
+        showAlert('#requestAlert', 'Model files must be 20 MB or smaller.', 'error');
+        return;
+      }
 
       if (!API_BASE) {
         const request = {
@@ -2049,35 +1744,12 @@
           createdAt: Date.now()
         };
         state.requests.unshift(request);
-        state.chats = state.chats || [];
-        state.chats.unshift({
-          id: `chat-${request.id}`,
-          requestId: request.id,
-          participants: withAdminParticipants(state, [user.email]),
-          messages: [
-            {
-              sender: user.name,
-              senderEmail: user.email,
-              text: 'Request created. Waiting for admin review.',
-              ts: Date.now()
-            },
-            {
-              sender: 'Makerspace',
-              senderEmail: ADMIN_EMAIL,
-              text: 'Thanks! Once we review this request, we’ll message you here to confirm the price before printing begins.',
-              ts: Date.now()
-            }
-          ]
-        });
         writeState(state);
         form.reset();
         refreshColorOptionsFromForm();
         renderRequestLists();
         renderAdminRequests();
         showAlert('#requestAlert', 'Request saved on this device only (shared server offline). Start the makerspace API to sync across computers.', 'success');
-        setTimeout(() => {
-          openChatForRequest(request.id);
-        }, 80);
         return;
       }
 
@@ -2094,18 +1766,18 @@
           })
         });
         applyApiPayload(result);
+        const requestId = result.request && result.request.id;
+        showAlert('#requestAlert', 'Uploading your model file…', 'success');
+        const upload = requestId ? await uploadModelFile(requestId, file) : { ok: false, error: 'Missing request id.' };
         form.reset();
         refreshColorOptionsFromForm();
         renderRequestLists();
         renderAdminRequests();
-        showAlert('#requestAlert', 'Your request has been submitted. Check the print request chat — we’ll confirm the price before printing begins.', 'success');
-        const requestId = result.request && result.request.id;
-        if (requestId) {
-          setTimeout(() => {
-            openChatForRequest(requestId);
-            const chatArea = document.querySelector(`[data-chat-area="${requestId}"]:not([hidden])`);
-            if (chatArea) chatArea.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-          }, 80);
+        if (upload.ok) {
+          showAlert('#requestAlert', 'Your request has been submitted. An admin will accept or decline it — check the Requests page.', 'success');
+        } else {
+          // The request row exists; only the file is missing, so say exactly that.
+          showAlert('#requestAlert', `Your request was submitted, but the model file didn’t upload (${upload.error}). Bring the file to the makerspace or submit again.`, 'error');
         }
       } catch (error) {
         handleApiError(error, '#requestAlert', 'Unable to submit print request.');
@@ -2123,180 +1795,6 @@
     });
   }
 
-  function springChatSourceLabel() {
-    const backend = chatBackendLabel();
-    if (backend === 'api') {
-      return 'Live chat via makerspace server — syncs across devices (school shared chat).';
-    }
-    if (backend === 'chat') {
-      return 'Live chat via school server — syncs across devices (no OCS login).';
-    }
-    if (backend === 'spring') {
-      return 'Live chat via school OCS — syncs across devices.';
-    }
-    return 'Chat on this device only — shared server offline.';
-  }
-
-  function chatCloseButtonHtml(requestId) {
-    return `<button type="button" class="chat-close-button" data-chat-close data-request-id="${requestId}">Close chat</button>`;
-  }
-
-  // Send form with an optional status line under the button ("Sending…").
-  function chatFormHtml(requestId, user) {
-    const status = chatSendStatus[requestId] || '';
-    const sending = status === 'sending';
-    const statusHtml = status
-      ? `<span class="chat-send-status${status === 'failed' ? ' is-error' : ''}">${sending ? 'Sending…' : 'Not sent — try again'}</span>`
-      : '';
-    const placeholder = user.role === 'admin'
-      ? 'Message the student...'
-      : 'Message the admin about this print...';
-    return `
-      <form class="chatForm" data-request-id="${requestId}">
-        <input type="text" name="message" placeholder="${placeholder}" required />
-        <div class="chat-send">
-          <button type="submit" class="makerspace-action-button"${sending ? ' disabled' : ''}>Send</button>
-          ${statusHtml}
-        </div>
-      </form>
-    `;
-  }
-
-  function captureChatScroll(area) {
-    const box = area && area.querySelector('.chat-messages');
-    if (!box) return null;
-    return {
-      top: box.scrollTop,
-      atBottom: box.scrollHeight - box.scrollTop - box.clientHeight < 40
-    };
-  }
-
-  function restoreChatScroll(area, snap) {
-    const box = area && area.querySelector('.chat-messages');
-    if (!box) return;
-    if (snap && !snap.atBottom) {
-      box.scrollTop = snap.top;
-      return;
-    }
-    // First open, or the user was already at the newest message: stick to bottom.
-    box.scrollTop = box.scrollHeight;
-  }
-
-  function renderChatInArea(area, requestId, user, chat) {
-    if (!area) return;
-    const scrollSnap = captureChatScroll(area);
-    if (!user) {
-      area.innerHTML = `
-        <div class="chat-area-header">
-          <span class="request-hint">Chat</span>
-          ${chatCloseButtonHtml(requestId)}
-        </div>
-        <div class="makerspace-empty">Sign in to chat with admin.</div>
-      `;
-      return;
-    }
-
-    // Keep draft text + focus across re-renders (poll / message refresh).
-    const existingInput = area.querySelector('.chatForm input[name="message"]');
-    const draft = existingInput ? existingInput.value : '';
-    const wasFocused = !!(existingInput && document.activeElement === existingInput);
-
-    const sourceLabel = springChatSourceLabel();
-
-    if (!chat || !(chat.messages || []).length) {
-      area.innerHTML = `
-        <div class="chat-area-header">
-          <span class="request-hint">${escapeHtml(sourceLabel)}</span>
-          ${chatCloseButtonHtml(requestId)}
-        </div>
-        <div class="makerspace-empty">No messages yet.</div>
-        ${chatFormHtml(requestId, user)}
-      `;
-      restoreChatDraft(area, draft, wasFocused);
-      restoreChatScroll(area, scrollSnap);
-      return;
-    }
-
-    const messagesHtml = (chat.messages || []).map((m) => `
-      <div class="chat-message ${m.senderEmail === user.email || (!m.senderEmail && m.sender === user.name) ? 'mine' : 'theirs'}">
-        <div class="chat-meta"><strong>${escapeHtml(m.sender)}</strong> <span class="chat-ts">${new Date(m.ts).toLocaleString()}</span></div>
-        <div class="chat-text">${escapeHtml(m.text)}</div>
-      </div>
-    `).join('');
-
-    area.innerHTML = `
-      <div class="chat-area-header">
-        <span class="request-hint">${escapeHtml(sourceLabel)}</span>
-        ${chatCloseButtonHtml(requestId)}
-      </div>
-      <div class="chat-messages">${messagesHtml}</div>
-      ${chatFormHtml(requestId, user)}
-    `;
-    restoreChatDraft(area, draft, wasFocused);
-    restoreChatScroll(area, scrollSnap);
-  }
-
-  function restoreChatDraft(area, draft, wasFocused) {
-    if (!area) return;
-    const input = area.querySelector('.chatForm input[name="message"]');
-    if (!input) return;
-    if (draft) input.value = draft;
-    if (wasFocused) input.focus();
-  }
-
-  function snapshotOpenChats() {
-    const snaps = [];
-    document.querySelectorAll('[data-chat-area]').forEach((area) => {
-      const id = area.getAttribute('data-chat-area');
-      if (!id) return;
-      const input = area.querySelector('.chatForm input[name="message"]');
-      const box = area.querySelector('.chat-messages');
-      snaps.push({
-        id,
-        hidden: area.hasAttribute('hidden'),
-        draft: input ? input.value : '',
-        focused: !!(input && document.activeElement === input),
-        scroll: box
-          ? {
-            top: box.scrollTop,
-            atBottom: box.scrollHeight - box.scrollTop - box.clientHeight < 40
-          }
-          : null
-      });
-    });
-    return snaps;
-  }
-
-  function restoreOpenChats(snaps) {
-    const drafts = {};
-    const focus = {};
-    const scrolls = {};
-    (snaps || []).forEach(function (snap) {
-      drafts[snap.id] = snap.draft;
-      focus[snap.id] = snap.focused;
-      scrolls[snap.id] = snap.scroll;
-      if (!snap.hidden) openChatIds.add(snap.id);
-    });
-
-    openChatIds.forEach(function (id) {
-      const areas = document.querySelectorAll(`[data-chat-area="${id}"]`);
-      if (!areas.length) return;
-      // The list rebuild replaced the card markup, so the open chat is
-      // empty now — repopulate it before unhiding (renderChat skips
-      // areas the user is typing into).
-      renderChat(id);
-      areas.forEach(function (area) {
-        area.removeAttribute('hidden');
-        restoreChatDraft(area, drafts[id] || '', focus[id]);
-        // Put the message box back where the user was reading instead of
-        // snapping to the top on every list rebuild.
-        const box = area.querySelector('.chat-messages');
-        const saved = scrolls[id];
-        if (box && saved) box.scrollTop = saved.atBottom ? box.scrollHeight : saved.top;
-      });
-    });
-  }
-
   function isUserTyping() {
     const el = document.activeElement;
     if (!el || el === document.body) return false;
@@ -2306,257 +1804,139 @@
     return false;
   }
 
-  function isChatAreaFocused(area) {
-    if (!area) return false;
-    const active = document.activeElement;
-    return !!(active && area.contains(active));
-  }
+  // ---------- Model file upload + admin preview ----------
 
-  function renderChat(requestId, force) {
-    const user = currentUser();
-    const chat = findChatByRequest(requestId);
-    document.querySelectorAll(`[data-chat-area="${requestId}"]`).forEach((area) => {
-      // Never clobber a chat the user is actively typing into — unless this
-      // render is the send flow itself (draft + focus are restored anyway).
-      if (!force && isChatAreaFocused(area)) return;
-      renderChatInArea(area, requestId, user, chat);
-    });
-  }
-
-  function scrollChatToBottom(requestId) {
-    document.querySelectorAll(`[data-chat-area="${requestId}"] .chat-messages`).forEach((box) => {
-      box.scrollTop = box.scrollHeight;
-    });
-  }
-
-  // Return focus to this chat's input after a send render, without stealing
-  // focus if the user has already moved to another field.
-  function focusChatInput(requestId) {
-    const active = document.activeElement;
-    const tag = active ? (active.tagName || '').toLowerCase() : '';
-    if (active && active !== document.body && (tag === 'input' || tag === 'textarea')) return;
-    const area = document.querySelector(`[data-chat-area="${requestId}"]:not([hidden])`);
-    const input = area && area.querySelector('.chatForm input[name="message"]');
-    if (input) input.focus();
-  }
-
-  async function openChatForRequest(requestId) {
-    if (!document.querySelector(`[data-chat-area="${requestId}"]`)) return;
-
-    const user = currentUser();
-    if (!user) {
-      const alertEl = document.querySelector('#requestAlert') || document.querySelector('#signinAlert');
-      if (alertEl) showAlert(`#${alertEl.id}`, 'Sign in to chat with admin about this request.', 'error');
-      return;
-    }
-
-    const state = readState();
-    const request = state.requests.find((item) => item.id === requestId);
-    if (request && !canViewRequest(request, user)) {
-      document.querySelectorAll(`[data-chat-area="${requestId}"]`).forEach((area) => {
-        area.innerHTML = '<div class="makerspace-empty">You do not have access to this request.</div>';
-        area.removeAttribute('hidden');
+  async function uploadModelFile(requestId, file) {
+    const controller = new AbortController();
+    const timer = setTimeout(function () { controller.abort(); }, MODEL_UPLOAD_TIMEOUT_MS);
+    try {
+      const res = await fetch(`${API_BASE}/api/requests/${encodeURIComponent(requestId)}/file`, {
+        method: 'PUT',
+        headers: {
+          Authorization: `Bearer ${sessionToken()}`,
+          'Content-Type': 'application/octet-stream',
+          'X-File-Name': encodeURIComponent(file.name)
+        },
+        body: file,
+        signal: controller.signal
       });
-      return;
+      if (res.ok) return { ok: true };
+      const data = await res.json().catch(function () { return {}; });
+      return { ok: false, error: data.error || `server returned ${res.status}` };
+    } catch (error) {
+      console.warn('Model file upload failed.', error);
+      return { ok: false, error: 'network error' };
+    } finally {
+      clearTimeout(timer);
     }
+  }
 
-    // Record the user's intent BEFORE any async work, so a re-render
-    // (10s poll) happening mid-flight cannot close what they just opened.
-    openChatIds.add(requestId);
+  async function fetchModelFile(requestId) {
+    let res;
+    try {
+      res = await fetch(`${API_BASE}/api/requests/${encodeURIComponent(requestId)}/file`, {
+        headers: { Authorization: `Bearer ${sessionToken()}` }
+      });
+    } catch (error) {
+      throw new Error(SERVER_DOWN_MESSAGE);
+    }
+    if (!res.ok) {
+      const data = await res.json().catch(function () { return {}; });
+      throw new Error(data.error || `Could not load the file (status ${res.status}).`);
+    }
+    return res.arrayBuffer();
+  }
 
-    // Primary: makerspace API proxy → Flask direct → Spring (shared chat).
-    const sharedLoaded = await loadSharedChatForRequest(requestId);
-    await ensureSharedChatReady();
+  // One <dialog> outside the request lists, so the 10s list rebuild never
+  // tears down an open viewer.
+  let modelDialog = null;
+  let modelViewer = null;
+  let modelDownloadUrl = '';
 
-    // Fallback history: makerspace API chats when shared chat did not load.
-    if (!sharedLoaded && API_BASE) {
-      try {
-        const result = await apiFetch(`/api/chats/${encodeURIComponent(requestId)}`);
-        if (result.chat) {
-          const chats = (readState().chats || []).filter((c) => c.requestId !== requestId);
-          writeState({ ...readState(), chats: [result.chat, ...chats] });
-        }
-      } catch (error) {
-        // Chat may not exist yet; message send will create it server-side.
+  function ensureModelDialog() {
+    if (modelDialog) return modelDialog;
+    modelDialog = document.createElement('dialog');
+    modelDialog.className = 'model-preview-dialog';
+    modelDialog.innerHTML = `
+      <div class="model-preview-header">
+        <div>
+          <h3 class="model-preview-title"></h3>
+          <span class="model-preview-meta"></span>
+        </div>
+        <div class="model-preview-tools">
+          <a class="makerspace-link-button model-preview-download" hidden>Download</a>
+          <button type="button" class="makerspace-action-button" data-model-preview-close>Close</button>
+        </div>
+      </div>
+      <div class="model-preview-stage"></div>
+      <p class="model-preview-status" aria-live="polite"></p>
+      <p class="request-hint">Drag to rotate · scroll to zoom · right-drag to pan</p>
+    `;
+    document.body.appendChild(modelDialog);
+    modelDialog.addEventListener('close', resetModelDialog);
+    modelDialog.addEventListener('click', function (event) {
+      if (event.target.closest('[data-model-preview-close]') || event.target === modelDialog) {
+        modelDialog.close();
       }
-    }
-
-    // Re-query after the awaits: the lists may have been rebuilt while we
-    // waited, which detaches the nodes we saw at the start.
-    const areas = Array.from(document.querySelectorAll(`[data-chat-area="${requestId}"]`));
-    areas.forEach((area) => {
-      const isOpen = !area.hasAttribute('hidden');
-      // If the user is typing in this open chat, leave it alone.
-      if (isOpen && isChatAreaFocused(area)) return;
-      area.removeAttribute('hidden');
-      renderChatInArea(area, requestId, user, findChatByRequest(requestId));
     });
+    return modelDialog;
   }
 
-  function closeChatForRequest(requestId) {
-    openChatIds.delete(requestId);
-    document.querySelectorAll(`[data-chat-area="${requestId}"]`).forEach((area) => {
-      area.setAttribute('hidden', '');
-    });
+  function resetModelDialog() {
+    if (modelViewer) modelViewer.dispose();
+    modelViewer = null;
+    if (modelDownloadUrl) URL.revokeObjectURL(modelDownloadUrl);
+    modelDownloadUrl = '';
   }
 
-  function isChatOpen(requestId) {
-    return Array.from(document.querySelectorAll(`[data-chat-area="${requestId}"]`))
-      .some((area) => !area.hasAttribute('hidden'));
-  }
+  async function openModelPreview(requestId) {
+    const request = (readState().requests || []).find((item) => item.id === requestId);
+    if (!request) return;
+    const dialog = ensureModelDialog();
+    resetModelDialog();
+    const stage = dialog.querySelector('.model-preview-stage');
+    const status = dialog.querySelector('.model-preview-status');
+    const download = dialog.querySelector('.model-preview-download');
+    const meta = dialog.querySelector('.model-preview-meta');
+    const fileName = request.fileName || 'model.stl';
+    dialog.querySelector('.model-preview-title').textContent = request.projectName || 'Print request';
+    meta.textContent = fileName;
+    stage.innerHTML = '';
+    download.hidden = true;
+    status.textContent = 'Loading model…';
+    status.classList.remove('is-error');
+    if (!dialog.open) dialog.showModal();
 
-  function attachChatHandlers() {
-    document.addEventListener('click', function (ev) {
-      const closeBtn = ev.target.closest('[data-chat-close]');
-      if (closeBtn) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        closeChatForRequest(closeBtn.dataset.requestId);
+    try {
+      if (!window.MakerspaceModelPreview) throw new Error(`Viewer script missing — hard-refresh (?v=${CACHE_BUST}).`);
+      const buffer = await fetchModelFile(requestId);
+      modelDownloadUrl = URL.createObjectURL(new Blob([buffer]));
+      download.href = modelDownloadUrl;
+      download.download = fileName;
+      download.hidden = false;
+      const viewer = await window.MakerspaceModelPreview.render(stage, buffer, fileName);
+      // The admin may have closed the dialog while the model loaded.
+      if (!dialog.open) {
+        viewer.dispose();
         return;
       }
+      modelViewer = viewer;
+      meta.textContent = `${fileName} · ${viewer.sizeLabel}`;
+      status.textContent = '';
+    } catch (error) {
+      status.textContent = (error && error.message) || 'Unable to preview this file.';
+      status.classList.add('is-error');
+    }
+  }
 
-      const toggleBtn = ev.target.closest('[data-chat-toggle]');
-      if (toggleBtn) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        const requestId = toggleBtn.dataset.requestId;
-        if (isChatOpen(requestId)) closeChatForRequest(requestId);
-        else openChatForRequest(requestId);
-        return;
-      }
-
-      const card = ev.target.closest('[data-request-card]');
-      if (!card) return;
-      if (ev.target.closest('a, button, input, textarea, select, label, form, .chat-area')) return;
-      openChatForRequest(card.dataset.requestId);
-    });
-
-    document.addEventListener('keydown', function (ev) {
-      if (ev.key !== 'Enter' && ev.key !== ' ') return;
-      const card = ev.target.closest('[data-request-card]');
-      if (!card || ev.target !== card) return;
-      ev.preventDefault();
-      openChatForRequest(card.dataset.requestId);
-    });
-
-    document.addEventListener('submit', async function (ev) {
-      const form = ev.target.closest('.chatForm');
-      if (!form) return;
-      ev.preventDefault();
-      const requestId = form.dataset.requestId;
-      const input = form.querySelector('input[name="message"]');
-      if (!input) return;
-      const text = input.value.trim();
-      if (!text) return;
-      // Enter can re-submit while the previous send is still in flight.
-      if (chatSendStatus[requestId] === 'sending') return;
-
+  function attachModelPreview() {
+    document.addEventListener('click', function (event) {
+      const button = event.target.closest('[data-model-preview]');
+      if (!button) return;
       const user = currentUser();
-      if (!user) {
-        showAlert('#requestAlert', 'Unable to send message. Make sure you are signed in.', 'error');
-        return;
-      }
-
-      const state = readState();
-      const request = state.requests.find((item) => item.id === requestId);
-      if (!request || !canViewRequest(request, user)) {
-        showAlert('#requestAlert', 'Unable to send message for this request.', 'error');
-        return;
-      }
-
-      // Optimistic send: show the bubble + "Sending…" right away, confirm in
-      // the background. The round-trip can take 30s+ against a cold Render
-      // start — students used to see nothing at all during that wait.
-      const optimistic = { sender: user.name, senderEmail: user.email, text, ts: Date.now() };
-      chatSendStatus[requestId] = 'sending';
-      input.value = '';
-      upsertLocalChatMessage(requestId, optimistic);
-      renderChat(requestId, true);
-      scrollChatToBottom(requestId);
-      focusChatInput(requestId);
-
-      const sent = await sendSharedChatMessage(requestId, text, user);
-      if (sent.ok) {
-        delete chatSendStatus[requestId];
-        // Re-add in case a hydrate refreshed chats mid-flight and dropped it.
-        upsertLocalChatMessage(requestId, optimistic);
-        renderChat(requestId, true);
-        scrollChatToBottom(requestId);
-        focusChatInput(requestId);
-        return;
-      }
-
-      // The send did not land — take the bubble back out before any fallback.
-      removeLocalChatMessage(requestId, optimistic);
-
-      // Network failure: the server never heard us, so the slower fallback
-      // endpoint (same unreachable server) would just waste another timeout.
-      if (API_BASE && sent.networkFail) {
-        failChatSend(requestId, text, sent.error);
-        return;
-      }
-
-      // Fallback: makerspace API chats / localStorage.
-      if (!API_BASE) {
-        if (!directFlaskAllowed()) {
-          const err = new Error(SERVER_DOWN_MESSAGE);
-          err.code = 'NETWORK';
-          failChatSend(requestId, text, err);
-          return;
-        }
-        state.chats = state.chats || [];
-        let chat = state.chats.find((c) => c.requestId === requestId);
-        if (!chat) {
-          chat = {
-            id: `chat-${request.id}`,
-            requestId: request.id,
-            participants: withAdminParticipants(state, [request.email, user.email]),
-            messages: []
-          };
-          state.chats.unshift(chat);
-        }
-        chat.messages.push({ sender: user.name, senderEmail: user.email, text, ts: Date.now() });
-        chat.participants = withAdminParticipants(state, [
-          ...(chat.participants || []),
-          request.email,
-          user.email
-        ]);
-        writeState(state);
-        delete chatSendStatus[requestId];
-        renderChat(requestId, true);
-        scrollChatToBottom(requestId);
-        focusChatInput(requestId);
-        return;
-      }
-
-      // Shared-chat proxy rejected the post; durable chat endpoint may work.
-      try {
-        const result = await apiFetch(`/api/chats/${encodeURIComponent(requestId)}/messages`, {
-          method: 'POST',
-          body: JSON.stringify({ text })
-        });
-        applyApiPayload(result);
-        delete chatSendStatus[requestId];
-        renderChat(requestId, true);
-        scrollChatToBottom(requestId);
-        focusChatInput(requestId);
-      } catch (error) {
-        failChatSend(requestId, text, error);
-      }
+      if (!user || user.role !== 'admin') return;
+      openModelPreview(button.dataset.requestId);
     });
-  }
-
-  // Send failed: keep the status visible under the button, hand the text
-  // back to the student for a one-tap retry, and surface the error.
-  function failChatSend(requestId, text, error) {
-    chatSendStatus[requestId] = 'failed';
-    renderChat(requestId, true);
-    document.querySelectorAll(`[data-chat-area="${requestId}"]`).forEach((area) => {
-      const inp = area.querySelector('.chatForm input[name="message"]');
-      if (inp && !inp.value) inp.value = text;
-    });
-    focusChatInput(requestId);
-    handleApiError(error, '#requestAlert', 'Unable to send message.');
   }
 
   function attachAdminActions() {
@@ -2571,95 +1951,37 @@
       const user = currentUser();
       if (!user || user.role !== 'admin') return;
 
-      if (!API_BASE && !microblogChat() && !springChat()) {
+      if (!API_BASE) {
         const state = readState();
         const request = state.requests.find((item) => item.id === requestId);
         if (!request) return;
 
         const normalized = normalizeStatus(request.status);
-        const STATUS_CHAT_NOTES = {
-          accepted: 'Request accepted. We’re moving ahead with the print.',
-          completed: 'Print marked completed. It’s now in your print history.',
-          closed: 'Request closed. It’s now in your print history.',
-          rejected: 'Request rejected. We won’t print this job.'
-        };
-        let noteKey = null;
 
         if (action === 'accept' || action === 'approve') {
           if (normalized !== 'pending') return;
           request.status = 'Approved';
-          noteKey = 'accepted';
         } else if (action === 'complete') {
           // Merged action: finishes the request from either open state.
           if (normalized !== 'pending' && normalized !== 'approved') return;
           request.status = 'Completed';
-          noteKey = 'completed';
         } else if (action === 'close') {
           if (normalized !== 'pending' && normalized !== 'approved') return;
           request.status = 'Closed';
-          noteKey = 'closed';
         } else if (action === 'reject') {
           if (normalized !== 'pending' && normalized !== 'approved') return;
           request.status = 'Rejected';
-          noteKey = 'rejected';
         } else {
           return;
         }
 
-        state.chats = state.chats || [];
-        let chat = state.chats.find((c) => c.requestId === requestId);
-        if (!chat) {
-          chat = {
-            id: `chat-${request.id}`,
-            requestId: request.id,
-            participants: withAdminParticipants(state, [request.email, user.email]),
-            messages: []
-          };
-          state.chats.unshift(chat);
-        }
-        chat.messages.push({
-          sender: user.name,
-          senderEmail: user.email,
-          text: `${request.projectName || 'Request'} status → ${request.status}. ${STATUS_CHAT_NOTES[noteKey] || ''}`.trim(),
-          ts: Date.now()
-        });
-        chat.participants = withAdminParticipants(state, [
-          ...(chat.participants || []),
-          request.email,
-          user.email
-        ]);
         writeState(state);
         renderAdminRequests();
         renderRequestLists();
-        renderChat(requestId);
         return;
       }
 
       try {
-        // Status note → shared chat when available (so it syncs across devices).
-        const noteMap = {
-          accept: 'Request accepted. We’re moving ahead with the print.',
-          approve: 'Request accepted. We’re moving ahead with the print.',
-          complete: 'Print marked completed. It’s now in your print history.',
-          close: 'Request closed. It’s now in your print history.',
-          reject: 'Request rejected. We won’t print this job.'
-        };
-        const note = noteMap[action];
-        if (note) {
-          await ensureSharedChatReady();
-          const req = readState().requests.find((item) => item.id === requestId);
-          const noteText = `${(req && req.projectName) || 'Request'} — ${note}`;
-          const noteSent = await sendSharedChatMessage(requestId, noteText, user);
-          if (noteSent.ok) {
-            upsertLocalChatMessage(requestId, {
-              sender: user.name,
-              senderEmail: user.email,
-              text: noteText,
-              ts: Date.now()
-            });
-          }
-        }
-
         const result = await apiFetch(`/api/requests/${encodeURIComponent(requestId)}/status`, {
           method: 'POST',
           body: JSON.stringify({ action })
@@ -2667,7 +1989,6 @@
         applyApiPayload(result);
         renderAdminRequests();
         renderRequestLists();
-        renderChat(requestId);
       } catch (error) {
         console.warn('Status update failed', error);
         const msg = isServerDownError(error)
@@ -2741,10 +2062,6 @@
           createdBy: actor.email
         };
         state.users.push(newAdmin);
-        state.chats = (state.chats || []).map((chat) => ({
-          ...chat,
-          participants: Array.from(new Set([...(chat.participants || []), newAdmin.email]))
-        }));
         writeState(state);
         form.reset();
         showAlert('#adminCreateAlert', `Admin account created on this device only (shared server offline) for ${name}.`, 'success');
@@ -2807,11 +2124,10 @@
     attachRequestForm();
     attachSignout();
     attachAdminActions();
+    attachModelPreview();
     attachAdminCreateForm();
     attachInventoryForm();
-    attachInventoryFeedForm();
     attachMemberSearch();
-    attachChatHandlers();
     attachApiStatusHandlers();
 
     // Paint immediately from cache, then hydrate makerspace API state.
@@ -2855,27 +2171,7 @@
       }, 150);
     });
 
-    // Shared chat: re-poll open request chats when live messages arrive (Spring).
-    const spring = springChat();
-    if (spring && spring.onMessage) {
-      spring.onMessage(function (event) {
-        if (!event || event.context !== 'sendMessageServer') return;
-        const raw = event.message || '';
-        const match = /^\s*\[\[request:([^\]]+)\]\]\s?/.exec(raw);
-        if (!match) return;
-        const requestId = match[1];
-        const text = raw.replace(/^\s*\[\[request:[^\]]+\]\]\s?/, '');
-        upsertLocalChatMessage(requestId, {
-          sender: event.sender || event.name || 'Unknown',
-          senderEmail: null,
-          text,
-          ts: event.date ? new Date(event.date).getTime() : Date.now()
-        });
-        renderChat(requestId);
-      });
-    }
-
-    // Light poll for makerspace API state + shared chat history + stock feed.
+    // Light poll for makerspace API state + stock feed.
     if (API_BASE || microblogChat()) {
       const hasRequestUi = !!(document.getElementById('requestList') || document.getElementById('adminRequestList'));
       const hasInventoryFeed = !!document.getElementById('inventoryFeed');
@@ -2888,21 +2184,8 @@
             if (ok) safeRenderAll();
           }
           if (hasInventoryFeed && !isUserTyping()) renderInventoryFeed();
-          // Refresh chats that are currently visible (renderChat skips focused areas).
-          const openAreas = document.querySelectorAll('[data-chat-area]:not([hidden])');
-          openAreas.forEach(async function (area) {
-            const requestId = area.getAttribute('data-chat-area');
-            if (!requestId) return;
-            if (isChatAreaFocused(area)) return;
-            if (await loadSharedChatForRequest(requestId)) renderChat(requestId);
-          });
         }, 10000);
       }
-    }
-
-    // Best-effort shared chat connect on pages that show chat.
-    if (document.getElementById('requestList') || document.getElementById('adminRequestList')) {
-      ensureSharedChatReady().catch(function () { /* UI already has fallback copy */ });
     }
   }
 

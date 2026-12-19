@@ -7,7 +7,7 @@ permalink: /requests/
 <header class="makerspace-panel page-header-block">
   <span class="eyebrow">Your dashboard</span>
   <h1>Print Requests</h1>
-  <p class="lead">Chat with staff about active jobs and review print history. You only see your own requests.</p>
+  <p class="lead">See whether staff accepted or declined your jobs and review print history. You only see your own requests.</p>
   <div class="page-header-actions">
     <a class="makerspace-button" href="{{ '/submit/' | relative_url }}">Submit a request</a>
     <a class="makerspace-link-button" href="{{ '/' | relative_url }}">Home</a>

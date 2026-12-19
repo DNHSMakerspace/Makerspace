@@ -26,6 +26,13 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
+from model_files import (
+    ModelFileError,
+    load_model_file,
+    save_model_file,
+    validate_upload_size,
+)
+
 DATA_PATH = Path(__file__).resolve().parent / "data" / "db.json"
 # Render injects $PORT; local default stays 8787.
 PORT = int(os.environ.get("PORT") or os.environ.get("MAKERSPACE_API_PORT") or "8787")
@@ -731,8 +738,8 @@ def auth_token(handler: BaseHTTPRequestHandler) -> str:
 def cors_headers() -> Dict[str, str]:
     return {
         "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
-        "Access-Control-Allow-Headers": "Content-Type, Authorization",
+        "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type, Authorization, X-File-Name",
         "Access-Control-Max-Age": "86400",
     }
 
@@ -754,6 +761,83 @@ class MakerspaceHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def _send_bytes(self, status: int, data: bytes, content_type: str, file_name: str) -> None:
+        self.send_response(status)
+        for key, value in cors_headers().items():
+            self.send_header(key, value)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Content-Disposition", f"attachment; filename=\"{quote(file_name)}\"")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _model_file_request(self, request_id: str) -> Optional[Dict[str, Any]]:
+        """Return the request row if the caller may touch its file, else send an error."""
+        with _lock:
+            state = load_db()
+            user = session_user(state, auth_token(self))
+            if not user:
+                self._send(401, {"error": "Sign in required."})
+                return None
+            request = next(
+                (r for r in state.get("requests", []) if r.get("id") == request_id),
+                None,
+            )
+            if not request:
+                self._send(404, {"error": "Request not found."})
+                return None
+            is_owner = normalize_email(request.get("email")) == normalize_email(user.get("email"))
+            if user.get("role") != "admin" and not is_owner:
+                self._send(403, {"error": "You do not have access to this file."})
+                return None
+            return dict(request)
+
+    def _handle_model_file_get(self, request_id: str) -> None:
+        request = self._model_file_request(request_id)
+        if not request:
+            return
+        try:
+            stored = load_model_file(request_id)
+        except ModelFileError as error:
+            self._send(error.status, {"error": str(error)})
+            return
+        if not stored:
+            # Render free wipes local disk on redeploy/restart.
+            self._send(404, {"error": "This file is no longer on the server. Ask the student to send it again."})
+            return
+        data, content_type = stored
+        self._send_bytes(200, data, content_type, request.get("fileName") or f"{request_id}.stl")
+
+    def _handle_model_file_put(self, request_id: str) -> None:
+        length = int(self.headers.get("Content-Length") or 0)
+        try:
+            validate_upload_size(length)
+        except ModelFileError as error:
+            self._send(error.status, {"error": str(error)})
+            return
+        # Read the body before any early return so the connection stays clean.
+        data = self.rfile.read(length)
+        request = self._model_file_request(request_id)
+        if not request:
+            return
+        file_name = unquote(self.headers.get("X-File-Name") or request.get("fileName") or "")
+        try:
+            save_model_file(request_id, file_name, data)
+        except ModelFileError as error:
+            self._send(error.status, {"error": str(error)})
+            return
+        print(f"[makerspace] model file stored request={request_id} bytes={len(data)}", flush=True)
+        self._send(200, {"ok": True, "bytes": len(data)})
+
+    def do_PUT(self) -> None:  # noqa: N802
+        path = urlparse(self.path).path.rstrip("/")
+        match = re.fullmatch(r"/api/requests/([^/]+)/file", path)
+        if not match:
+            self._send(404, {"error": "Not found."})
+            return
+        self._handle_model_file_put(unquote(match.group(1)))
 
     def do_OPTIONS(self) -> None:  # noqa: N802
         self.send_response(204)
@@ -907,6 +991,11 @@ class MakerspaceHandler(BaseHTTPRequestHandler):
 
         if path in {"/api/inventory-feed", "/api/microblog"}:
             self._handle_microblog_get(parsed)
+            return
+
+        file_match = re.fullmatch(r"/api/requests/([^/]+)/file", path)
+        if file_match:
+            self._handle_model_file_get(unquote(file_match.group(1)))
             return
 
         with _lock:

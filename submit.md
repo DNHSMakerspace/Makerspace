@@ -7,7 +7,7 @@ permalink: /submit/
 <header class="makerspace-panel page-header-block">
   <span class="eyebrow">New job</span>
   <h1>Submit a Print Request</h1>
-  <p class="lead">Upload an STL or 3MF, pick a stocked material and color, and we’ll confirm the price in chat before printing.</p>
+  <p class="lead">Upload an STL or 3MF, pick a stocked material and color, and an admin will accept or decline it before printing.</p>
   <div class="page-header-actions">
     <a class="makerspace-button" href="{{ '/' | relative_url }}">Home</a>
     <a class="makerspace-link-button" href="{{ '/requests/' | relative_url }}">Active requests</a>
@@ -17,7 +17,7 @@ permalink: /submit/
 <div class="makerspace-panel form-page wide form-shell">
   <p id="welcomeUser">Sign in to start printing</p>
   <p class="section-note">
-    Once a request is submitted, you’ll get a message in the print request chat to confirm the price before printing begins.
+    Once a request is submitted, an admin will accept or decline it. Check its status on the Requests page.
   </p>
 
   <section class="out-of-stock-panel" id="outOfStockPanel" aria-labelledby="outOfStockTitle">
@@ -30,17 +30,7 @@ permalink: /submit/
 
   <section class="inventory-feed-panel" aria-labelledby="inventoryFeedTitle">
     <h2 class="inventory-feed-title" id="inventoryFeedTitle">Inventory updates</h2>
-    <p class="inventory-feed-note">Post stock changes by hand. Messages sync through the school makerspace chat so every device sees them. Sign in first.</p>
-    <form id="inventoryFeedForm" class="inventory-feed-form">
-      <label class="field">
-        <span class="visually-hidden">Inventory update</span>
-        <textarea id="inventoryFeedInput" name="message" rows="3" placeholder="Example: Gold SILK+ is back in stock. Neon Pink PLA is out." required></textarea>
-      </label>
-      <div class="inventory-feed-actions">
-        <button type="submit" class="makerspace-action-button">Post update</button>
-        <span id="inventoryFeedStatus" class="inventory-feed-status" aria-live="polite"></span>
-      </div>
-    </form>
+    <p class="inventory-feed-note">Automatic notices when staff add colors or mark them in or out of stock. Sign in to view.</p>
     <div id="inventoryFeed" class="inventory-feed"></div>
   </section>
 
@@ -82,7 +72,7 @@ permalink: /submit/
     </div>
     <div class="inline-note">
       Sign in with your school email before submitting. Files must be .stl or .3mf.
-      After you submit, we’ll message you in the print request chat to confirm the price before printing begins.
+      After you submit, an admin will accept or decline your request.
     </div>
     <div id="requestAlert" class="alert" aria-live="polite"></div>
     <div class="form-actions">

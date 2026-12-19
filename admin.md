@@ -20,7 +20,7 @@ permalink: /admin/
     <div>
       <span class="eyebrow">Staff tools</span>
       <h2>Admin review</h2>
-      <p>Complete requests when the print is done — they move to print history. Reject anything we can't print; rejected requests are hidden everywhere.</p>
+      <p>Accept or decline each new request. Declined students are told to go to the library to find out why. Mark accepted jobs complete when the print is done — they move to print history.</p>
     </div>
   </div>
 
@@ -63,17 +63,7 @@ permalink: /admin/
 
     <div class="inventory-feed-panel">
       <h4 class="inventory-feed-title">Inventory updates</h4>
-      <p class="inventory-feed-note">Manually post stock notes here. They go to the school makerspace chat and sync to every device — even if you’re on localhost.</p>
-      <form id="inventoryFeedForm" class="inventory-feed-form">
-        <label class="field">
-          <span class="visually-hidden">Inventory update</span>
-          <textarea id="inventoryFeedInput" name="message" rows="3" placeholder="Example: Added Gold SILK+. Orange PLA is out." required></textarea>
-        </label>
-        <div class="inventory-feed-actions">
-          <button type="submit" class="makerspace-action-button">Post update</button>
-          <span id="inventoryFeedStatus" class="inventory-feed-status" aria-live="polite"></span>
-        </div>
-      </form>
+      <p class="inventory-feed-note">Posted automatically whenever you add an item or switch it in or out of stock.</p>
       <div id="inventoryFeed" class="inventory-feed"></div>
     </div>
   </div>
