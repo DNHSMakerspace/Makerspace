@@ -435,51 +435,81 @@ textarea {
 
 /* ---------- Homepage hero ---------- */
 
+/* A framed "spec sheet": copy on the left, photo flush to the right edge,
+   and a strip of print specs along the bottom. Sentence-case headline at
+   normal width, so it reads differently from the condensed section titles. */
 .makerspace-hero {
-  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-  align-items: center;
-  gap: 48px;
-  padding: 44px 0 36px;
-}
-
-/* Faint build-plate grid behind the hero, fading out toward the edges. */
-.makerspace-hero::before {
-  content: "";
-  position: absolute;
-  inset: -28px -40px 0;
-  z-index: -1;
-  background-image:
-    linear-gradient(rgba(22, 24, 27, 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(22, 24, 27, 0.06) 1px, transparent 1px);
-  background-size: 32px 32px;
-  mask-image: radial-gradient(ellipse at 30% 40%, #000 25%, transparent 75%);
-  -webkit-mask-image: radial-gradient(ellipse at 30% 40%, #000 25%, transparent 75%);
-  pointer-events: none;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  grid-template-areas:
+    "copy media"
+    "specs specs";
+  margin-top: 12px;
+  border: 1px solid var(--ms-ink);
+  border-radius: var(--ms-radius-lg);
+  background: var(--ms-surface);
+  overflow: hidden;
 }
 
 .hero-copy {
+  grid-area: copy;
+  position: relative;
   display: flex;
   flex-direction: column;
+  justify-content: center;
+  padding: 56px 52px 48px;
+  /* Print-bed dot grid, kept faint so the copy stays the focus. */
+  background-image: radial-gradient(rgba(22, 24, 27, 0.13) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+  background-position: -11px -11px;
+}
+
+.hero-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  padding: 6px 10px;
+  border: 1px solid var(--ms-line);
+  border-radius: var(--ms-radius-sm, 6px);
+  background: var(--ms-surface);
+  font-family: var(--ms-font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--ms-ink-2);
+}
+
+.hero-tag::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  background: var(--ms-accent);
 }
 
 .hero-copy h1 {
-  margin: 18px 0 18px;
-  font-size: clamp(3rem, 7.4vw, 5.6rem);
-  line-height: 0.9;
+  margin: 22px 0 18px;
+  font-size: clamp(2.6rem, 5.2vw, 4.3rem);
+  font-stretch: 100%;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
   color: var(--ms-ink);
 }
 
 .hero-copy h1 em {
   font-style: normal;
   color: var(--ms-accent);
+  text-decoration: underline;
+  text-decoration-thickness: 0.08em;
+  text-underline-offset: 0.14em;
 }
 
 .hero-copy > p {
   margin: 0;
-  max-width: 34rem;
-  font-size: 1.08rem;
+  max-width: 32rem;
+  font-size: 1.06rem;
   line-height: 1.7;
   color: var(--ms-body);
 }
@@ -488,54 +518,88 @@ textarea {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  margin-top: 28px;
+  margin-top: 30px;
 }
 
-.hero-banner {
+.hero-copy > .hero-banner {
   margin-top: 22px;
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 12px;
-  border-left: 3px solid var(--ms-accent);
-  background: var(--ms-surface);
-  color: var(--ms-ink);
   font-size: 0.92rem;
   font-weight: 600;
-  width: fit-content;
+  color: var(--ms-ink);
 }
 
 .hero-banner strong {
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: var(--ms-accent);
+  color: #fff;
   font-family: var(--ms-font-mono);
-  font-size: 0.72rem;
-  letter-spacing: 0.12em;
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--ms-accent);
 }
 
 .hero-media {
-  margin: 0;
+  grid-area: media;
   position: relative;
+  margin: 0;
+  min-height: 100%;
+  border-left: 1px solid var(--ms-ink);
 }
 
 .hero-media img {
   display: block;
   width: 100%;
-  height: auto;
-  aspect-ratio: 4 / 3;
+  height: 100%;
+  min-height: 360px;
   object-fit: cover;
-  border-radius: var(--ms-radius-lg);
-  border: 1px solid var(--ms-ink);
-  box-shadow: 10px 10px 0 var(--ms-ink);
 }
 
 .hero-media figcaption {
-  margin-top: 18px;
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: var(--ms-ink);
+  color: #fff;
   font-family: var(--ms-font-mono);
-  font-size: 0.72rem;
-  letter-spacing: 0.08em;
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+}
+
+.hero-specs {
+  grid-area: specs;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  border-top: 1px solid var(--ms-ink);
+}
+
+.hero-specs > div {
+  padding: 18px 24px;
+}
+
+.hero-specs > div + div {
+  border-left: 1px solid var(--ms-line);
+}
+
+.hero-specs dt {
+  font-family: var(--ms-font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--ms-muted);
+  color: var(--ms-accent);
+}
+
+.hero-specs dd {
+  margin: 4px 0 0;
+  font-weight: 600;
+  color: var(--ms-ink);
 }
 
 /* ---------- Sections ---------- */
@@ -858,6 +922,29 @@ textarea {
   color: var(--ms-muted);
   font-size: 0.95rem;
   line-height: 1.55;
+}
+
+/* Submit page: the request form and the inventory info are separate
+   sections, each with its own heading above its panel. */
+.submit-section {
+  width: min(100%, 900px);
+  margin: 48px auto 0;
+}
+
+.submit-section .form-page {
+  margin-top: 0;
+}
+
+.submit-section .section-header h2 {
+  font-size: clamp(1.8rem, 3.4vw, 2.4rem);
+}
+
+.inventory-section-panel > :first-child {
+  margin-top: 0;
+}
+
+.inventory-section-panel > :last-child {
+  margin-bottom: 0;
 }
 
 .out-of-stock-panel {
@@ -1847,12 +1934,37 @@ h3.request-subhead:first-child {
 
   .makerspace-hero {
     grid-template-columns: 1fr;
-    gap: 36px;
-    padding-top: 24px;
+    grid-template-areas:
+      "media"
+      "copy"
+      "specs";
+  }
+
+  .hero-media {
+    border-left: 0;
+    border-bottom: 1px solid var(--ms-ink);
   }
 
   .hero-media img {
-    box-shadow: 6px 6px 0 var(--ms-ink);
+    min-height: 0;
+    aspect-ratio: 16 / 10;
+  }
+
+  .hero-copy {
+    padding: 32px 24px 30px;
+  }
+
+  .hero-specs {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-specs > div {
+    padding: 14px 24px;
+  }
+
+  .hero-specs > div + div {
+    border-left: 0;
+    border-top: 1px solid var(--ms-line);
   }
 }
 

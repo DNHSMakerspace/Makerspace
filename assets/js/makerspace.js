@@ -1,6 +1,9 @@
 (function () {
   const STORAGE_KEY = 'makerspace-demo-state';
   const SESSION_TOKEN_KEY = 'makerspace-session-token';
+  // Last inventory announcements shown, so the feed paints instantly on the
+  // next visit instead of waiting on the (slow) shared server.
+  const INVENTORY_FEED_CACHE_KEY = 'makerspace-inventory-feed';
   const ADMIN_EMAIL = 'krishk27411@stu.powayusd.com';
   const ACTIVE_STATUSES = ['pending', 'approved'];
   const HISTORY_STATUSES = ['completed', 'closed'];
@@ -53,7 +56,7 @@
   // "this network can't reach the server at all".
   const SERVER_UNREACHABLE_HINT =
     'Still not connecting after a few minutes — this network may be blocking the server, or the server may be down. Try again later or a different network.';
-  const CACHE_BUST = 'ms36';
+  const CACHE_BUST = 'ms37';
   const DECLINED_MESSAGE = 'Go to the library to know why';
   // Must match makerspace_backend/model_files.py MAX_MODEL_BYTES.
   const MAX_MODEL_BYTES = 20 * 1024 * 1024;
@@ -581,55 +584,30 @@
     }
   }
 
-  function renderInventoryFeed() {
-    const container = document.getElementById('inventoryFeed');
-    if (!container) return;
-
-    // Read-only for everyone: the only posts are the automatic
-    // announcements sent when an admin changes inventory.
-    const user = currentUser();
-
-    if (!user) {
-      container.innerHTML = '<div class="makerspace-empty">Sign in with your makerspace account to view inventory updates.</div>';
-      return;
+  function readCachedInventoryFeed() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(INVENTORY_FEED_CACHE_KEY) || 'null');
+      return Array.isArray(parsed) ? parsed : null;
+    } catch (error) {
+      return null;
     }
+  }
 
-    loadInventoryAnnouncements().then(function (result) {
-      const target = document.getElementById('inventoryFeed');
-      if (!target) return;
-      if (!result.ok) {
-        const reason = result.reason || '';
-        if (reason === 'NETWORK' || reason === 'network') {
-          target.innerHTML = `
-            <div class="makerspace-empty">Couldn’t load inventory updates.</div>
-            <p class="request-hint">${escapeHtml(SERVER_DOWN_MESSAGE)} ${escapeHtml(SERVER_DOWN_HINT)}</p>
-            <button type="button" class="makerspace-action-button" data-api-retry>Retry connection</button>
-          `;
-          setApiStatus('waking', SERVER_DOWN_MESSAGE);
-          return;
-        }
-        if (reason === 'not-signed-in' || reason === 'no-api') {
-          target.innerHTML = '<div class="makerspace-empty">Sign in with your makerspace account to view inventory updates.</div>';
-              return;
-        }
-        target.innerHTML = `
-          <div class="makerspace-empty">Couldn’t load updates.</div>
-          <button type="button" class="makerspace-action-button" data-api-retry>Retry connection</button>
-        `;
-        return;
-      }
-      // Old hand-typed notes stay in the shared topic; only show automatic ones.
-      const automatic = (result.messages || []).filter(function (message) {
-        return isAutomaticInventoryAnnouncement(message.text);
-      });
-      if (!automatic.length) {
-        target.innerHTML = '<div class="makerspace-empty">No inventory updates yet.</div>';
-        return;
-      }
-      const items = automatic.slice().reverse().slice(0, 4);
-      target.innerHTML = items.map(function (message) {
-        const when = message.ts ? new Date(message.ts).toLocaleString() : '';
-        return `
+  function writeCachedInventoryFeed(messages) {
+    try {
+      localStorage.setItem(INVENTORY_FEED_CACHE_KEY, JSON.stringify(messages));
+    } catch (error) {
+      console.warn('Could not cache inventory updates.', error);
+    }
+  }
+
+  function inventoryFeedItemsHtml(messages) {
+    if (!messages.length) {
+      return '<div class="makerspace-empty">No inventory updates yet.</div>';
+    }
+    return messages.map(function (message) {
+      const when = message.ts ? new Date(message.ts).toLocaleString() : '';
+      return `
           <article class="inventory-feed-item">
             <div class="inventory-feed-meta">
               <strong>${escapeHtml(message.sender || 'Staff')}</strong>
@@ -638,11 +616,92 @@
             <p>${escapeHtml(message.text || '')}</p>
           </article>
         `;
-      }).join('');
-    }).catch(function () {
+    }).join('');
+  }
+
+  // Only touch the DOM when the markup changed, so refreshes don't flicker.
+  function setInventoryFeedHtml(target, html) {
+    if (target.dataset.renderedHtml === html) return;
+    target.dataset.renderedHtml = html;
+    target.innerHTML = html;
+  }
+
+  function inventoryFeedErrorHtml(reason) {
+    if (reason === 'NETWORK' || reason === 'network') {
+      return `
+            <div class="makerspace-empty">Couldn’t load inventory updates.</div>
+            <p class="request-hint">${escapeHtml(SERVER_DOWN_MESSAGE)} ${escapeHtml(SERVER_DOWN_HINT)}</p>
+            <button type="button" class="makerspace-action-button" data-api-retry>Retry connection</button>
+          `;
+    }
+    if (reason === 'not-signed-in' || reason === 'no-api') {
+      return '<div class="makerspace-empty">Sign in with your makerspace account to view inventory updates.</div>';
+    }
+    return `
+          <div class="makerspace-empty">Couldn’t load updates.</div>
+          <button type="button" class="makerspace-action-button" data-api-retry>Retry connection</button>
+        `;
+  }
+
+  let inventoryFeedInFlight = null;
+  let inventoryFeedRefreshQueued = false;
+
+  function renderInventoryFeed() {
+    const container = document.getElementById('inventoryFeed');
+    if (!container) return;
+
+    // Read-only for everyone: the only posts are the automatic
+    // announcements sent when an admin changes inventory.
+    if (!currentUser()) {
+      setInventoryFeedHtml(container, inventoryFeedErrorHtml('not-signed-in'));
+      return;
+    }
+
+    // Paint the last known posts right away; the fetch below refreshes them.
+    const cached = readCachedInventoryFeed();
+    if (!container.dataset.renderedHtml) {
+      setInventoryFeedHtml(
+        container,
+        cached ? inventoryFeedItemsHtml(cached) : '<div class="makerspace-empty">Loading inventory updates…</div>'
+      );
+    }
+
+    // renderAll runs several times during page load; share one request, but
+    // remember a refresh asked for mid-flight (e.g. right after a stock change).
+    if (inventoryFeedInFlight) {
+      inventoryFeedRefreshQueued = true;
+      return;
+    }
+    inventoryFeedInFlight = loadInventoryAnnouncements().then(function (result) {
       const target = document.getElementById('inventoryFeed');
       if (!target) return;
-      target.innerHTML = '<div class="makerspace-empty">Unable to load inventory updates right now.</div>';
+      if (!result.ok) {
+        // Keep showing cached posts rather than swapping them for an error.
+        if (readCachedInventoryFeed()) return;
+        setInventoryFeedHtml(target, inventoryFeedErrorHtml(result.reason || ''));
+        if (result.reason === 'NETWORK' || result.reason === 'network') {
+          setApiStatus('waking', SERVER_DOWN_MESSAGE);
+        }
+        return;
+      }
+      // Old hand-typed notes stay in the shared topic; only show automatic ones.
+      const latest = (result.messages || []).filter(function (message) {
+        return isAutomaticInventoryAnnouncement(message.text);
+      }).reverse().slice(0, 4);
+      writeCachedInventoryFeed(latest);
+      setInventoryFeedHtml(target, inventoryFeedItemsHtml(latest));
+    }).catch(function (error) {
+      console.warn('Inventory feed render failed.', error);
+      const target = document.getElementById('inventoryFeed');
+      if (target && !readCachedInventoryFeed()) {
+        setInventoryFeedHtml(target, '<div class="makerspace-empty">Unable to load inventory updates right now.</div>');
+      }
+    }).finally(function () {
+      inventoryFeedInFlight = null;
+      if (inventoryFeedRefreshQueued) {
+        inventoryFeedRefreshQueued = false;
+        renderInventoryFeed();
+      }
     });
   }
 

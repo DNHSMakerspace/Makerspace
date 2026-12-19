@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
+from ttl_cache import TTLCache
 from model_files import (
     ModelFileError,
     load_model_file,
@@ -623,7 +624,30 @@ def flask_call(
     return status, parsed if isinstance(parsed, dict) else {"data": parsed}, set_cookie
 
 
+# Flask sign-in and feed reads each cost a slow round trip to the school
+# server, so remember them briefly instead of repeating them on every load.
+GUEST_COOKIE_MAX_AGE_SEC = 10 * 60
+FEED_FRESH_SEC = 20
+FEED_STALE_FALLBACK_SEC = 6 * 60 * 60
+_guest_cookies = TTLCache()
+_feed_cache = TTLCache()
+
+
 def flask_guest_cookie(email: str) -> str:
+    cached = _guest_cookies.get(normalize_email(email), GUEST_COOKIE_MAX_AGE_SEC)
+    if cached:
+        return cached
+    cookie = _fresh_flask_guest_cookie(email)
+    if cookie:
+        _guest_cookies.set(normalize_email(email), cookie)
+    return cookie
+
+
+def forget_flask_guest_cookie(email: str) -> None:
+    _guest_cookies.delete(normalize_email(email))
+
+
+def _fresh_flask_guest_cookie(email: str) -> str:
     identity = guest_identity(email)
     status, _, set_cookie = flask_call("POST", "/api/authenticate", identity)
     if status != 200:
@@ -858,21 +882,26 @@ class MakerspaceHandler(BaseHTTPRequestHandler):
             if not can_access_topic(state, user, topic):
                 self._send(403, {"error": "You do not have access to this chat."})
                 return
-        cookie = flask_guest_cookie(user.get("email") or "")
-        if not cookie:
+        request_id = request_topic_id(topic)
+        # Shared topics (the inventory feed) look the same for every reader,
+        # so serve a recent copy instead of asking Flask on every page load.
+        if not request_id:
+            cached = _feed_cache.get(topic, FEED_FRESH_SEC)
+            if cached is not None:
+                self._send(200, {"topic": topic, "messages": cached, "cached": True})
+                return
+        status, payload = self._flask_microblog_read(user, topic)
+        if status != 200:
+            stale = None if request_id else _feed_cache.get(topic, FEED_STALE_FALLBACK_SEC)
+            if stale is not None:
+                self._send(200, {"topic": topic, "messages": stale, "cached": True, "stale": True})
+                return
             self._send(502, {"error": "Unable to reach the shared chat server."})
             return
-        status, payload, _ = flask_call(
-            "GET",
-            f"/api/microblog?pagePath={quote(topic)}",
-            cookie=cookie,
-        )
-        if status != 200:
-            self._send(502, {"error": "Shared chat server returned an error."})
-            return
-        # Also merge durable makerspace_backend chat history for this request.
         messages = parse_microblog_posts(payload)
-        request_id = request_topic_id(topic)
+        if not request_id:
+            _feed_cache.set(topic, messages)
+        # Also merge durable makerspace_backend chat history for this request.
         if request_id:
             chat = next(
                 (c for c in state.get("chats", []) if c.get("requestId") == request_id),
@@ -906,6 +935,24 @@ class MakerspaceHandler(BaseHTTPRequestHandler):
                     )
                 messages.sort(key=lambda item: item.get("ts") or 0)
         self._send(200, {"topic": topic, "messages": messages})
+
+    def _flask_microblog_read(self, user: Dict[str, Any], topic: str) -> Tuple[int, Dict[str, Any]]:
+        email = user.get("email") or ""
+        for attempt in range(2):
+            cookie = flask_guest_cookie(email)
+            if not cookie:
+                return 0, {}
+            status, payload, _ = flask_call(
+                "GET",
+                f"/api/microblog?pagePath={quote(topic)}",
+                cookie=cookie,
+            )
+            # A cached Flask session can expire; sign in again once.
+            if status in (401, 403) and attempt == 0:
+                forget_flask_guest_cookie(email)
+                continue
+            return status, payload
+        return 0, {}
 
     def _handle_microblog_post(self, body: Dict[str, Any]) -> None:
         with _lock:
@@ -971,9 +1018,22 @@ class MakerspaceHandler(BaseHTTPRequestHandler):
             {"content": content, "topicPath": topic},
             cookie=cookie,
         )
+        if status in (401, 403):
+            # Cached Flask session expired; sign in again and retry once.
+            forget_flask_guest_cookie(user.get("email") or "")
+            cookie = flask_guest_cookie(user.get("email") or "")
+            if cookie:
+                status, payload, _ = flask_call(
+                    "POST",
+                    "/api/microblog",
+                    {"content": content, "topicPath": topic},
+                    cookie=cookie,
+                )
         if status != 200:
             self._send(200, {"ok": True, "topic": topic, "savedLocally": True, "flaskSync": False})
             return
+        # New post: the next read must go to Flask so readers see it.
+        _feed_cache.delete(topic)
         self._send(200, {"ok": True, "topic": topic, "remoteId": payload.get("id"), "flaskSync": True})
 
     def _handle_inventory_feed_get(self, parsed) -> None:

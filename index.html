@@ -4,30 +4,43 @@ title: Del Norte Makerspace
 permalink: /
 ---
 
-<section class="makerspace-hero">
+<section class="makerspace-hero" aria-labelledby="heroTitle">
   <div class="hero-copy">
-    <span class="eyebrow">Del Norte High School</span>
-    <h1>Turn ideas into <em>real objects.</em></h1>
+    <span class="hero-tag">Del Norte High School · Student makerspace</span>
+    <h1 id="heroTitle">Turn ideas into <em>real objects.</em></h1>
     <p>
       The Del Norte High School Makerspace club helps students 3D print projects for school clubs,
       classrooms, and personal engineering challenges. We turn digital files into real world objects.
     </p>
-
-    <div class="hero-banner" role="status">
-      <strong>Coming soon:</strong> Cricut stickers!
-    </div>
 
     <div class="hero-actions">
       <a class="makerspace-button" href="{{ '/submit/' | relative_url }}">Submit a print request</a>
       <a class="makerspace-link-button" href="{{ '/requests/' | relative_url }}">My requests</a>
       <a class="makerspace-link-button" href="{{ '/signin/' | relative_url }}">Sign in</a>
     </div>
+
+    <p class="hero-banner" role="status"><strong>Coming soon</strong> Cricut stickers!</p>
   </div>
 
   <figure class="hero-media">
     <img src="{{ '/assets/images/makerspace-gallery/race-car.webp' | relative_url }}" alt="Red and black 3D-printed race car model on a desk" width="916" height="688" fetchpriority="high">
-    <figcaption>Printed in the makerspace</figcaption>
+    <figcaption>Race car · two-color PLA</figcaption>
   </figure>
+
+  <dl class="hero-specs">
+    <div>
+      <dt>Materials</dt>
+      <dd>PLA · PETG · SILK+</dd>
+    </div>
+    <div>
+      <dt>Files</dt>
+      <dd>STL or 3MF, up to 20 MB</dd>
+    </div>
+    <div>
+      <dt>Review</dt>
+      <dd>Every job is staff-approved</dd>
+    </div>
+  </dl>
 </section>
 
 <section id="about" class="makerspace-section">
