@@ -8,10 +8,6 @@ permalink: /submit/
   <span class="eyebrow">New job</span>
   <h1>Submit a Print Request</h1>
   <p class="lead">Upload an STL or 3MF, pick a stocked material and color, and an admin will accept or decline it before printing.</p>
-  <div class="page-header-actions">
-    <a class="makerspace-button" href="{{ '/' | relative_url }}">Home</a>
-    <a class="makerspace-link-button" href="{{ '/requests/' | relative_url }}">Active requests</a>
-  </div>
 </header>
 
 <section class="submit-section" aria-labelledby="submitSectionTitle">

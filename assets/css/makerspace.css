@@ -435,17 +435,18 @@ textarea {
 
 /* ---------- Homepage hero ---------- */
 
-/* A framed "spec sheet": a full-width photo band, the copy in two columns
-   under it, and a strip of print specs along the bottom. The photo is wide
-   on purpose: Crouton is long, and a squarer crop always cut him off.
-   Sentence-case headline at normal width, unlike the condensed section titles. */
+/* A framed "spec sheet": the message on the left (seen first), Crouton on
+   the right, and a strip of print specs along the bottom. Crouton is long,
+   so the photo box must stay wider than it is tall: the copy column is kept
+   compact, and below 1100px the card stacks (message first, photo below)
+   instead of squeezing him. Sentence-case headline at normal width, unlike
+   the condensed section titles. */
 .makerspace-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
   grid-template-areas:
-    "media"
-    "copy"
-    "specs";
+    "copy media"
+    "specs specs";
   margin-top: 12px;
   border: 1px solid var(--ms-ink);
   border-radius: var(--ms-radius-lg);
@@ -456,11 +457,10 @@ textarea {
 .hero-copy {
   grid-area: copy;
   position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-  align-items: end;
-  gap: 24px 56px;
-  padding: 44px 48px 40px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 40px 44px 36px;
   /* Print-bed dot grid, kept faint so the copy stays the focus. */
   background-image: radial-gradient(rgba(22, 24, 27, 0.13) 1px, transparent 1.2px);
   background-size: 22px 22px;
@@ -491,8 +491,8 @@ textarea {
 }
 
 .hero-copy h1 {
-  margin: 20px 0 0;
-  font-size: clamp(2.6rem, 5.2vw, 4.3rem);
+  margin: 18px 0 16px;
+  font-size: clamp(2.6rem, 4.4vw, 3.9rem);
   font-stretch: 100%;
   font-weight: 700;
   text-transform: none;
@@ -549,14 +549,13 @@ textarea {
   grid-area: media;
   position: relative;
   margin: 0;
-  border-bottom: 1px solid var(--ms-ink);
+  border-left: 1px solid var(--ms-ink);
 }
 
 .hero-media img {
   display: block;
   width: 100%;
-  height: auto;
-  aspect-ratio: 21 / 8;
+  height: 100%;
   object-fit: cover;
 }
 
@@ -566,10 +565,12 @@ textarea {
   object-position: 50% 30%;
 }
 
+/* Top corner: the space above Crouton is plain wood, so the label never
+   covers him. */
 .hero-media figcaption {
   position: absolute;
   left: 16px;
-  bottom: 16px;
+  top: 16px;
   padding: 6px 10px;
   border-radius: 4px;
   background: var(--ms-ink);
@@ -1935,6 +1936,27 @@ h3.request-subhead:first-child {
 
 /* ---------- Responsive ---------- */
 
+/* Too narrow for Crouton beside the message: stack them, message first. */
+@media (max-width: 1100px) {
+  .makerspace-hero {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "copy"
+      "media"
+      "specs";
+  }
+
+  .hero-media {
+    border-left: 0;
+    border-top: 1px solid var(--ms-ink);
+  }
+
+  .hero-media img {
+    height: auto;
+    aspect-ratio: 21 / 9;
+  }
+}
+
 @media (max-width: 900px) {
   .content-grid {
     grid-template-columns: 1fr 1fr;
@@ -1944,8 +1966,16 @@ h3.request-subhead:first-child {
     aspect-ratio: 16 / 10;
   }
 
+  /* Small photo: give the label its own line instead of covering Crouton. */
+  .hero-media figcaption {
+    position: static;
+    padding: 10px 24px;
+    border-radius: 0;
+    background: transparent;
+    color: var(--ms-muted);
+  }
+
   .hero-copy {
-    grid-template-columns: 1fr;
     padding: 32px 24px 30px;
   }
 

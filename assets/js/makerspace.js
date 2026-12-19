@@ -56,7 +56,7 @@
   // "this network can't reach the server at all".
   const SERVER_UNREACHABLE_HINT =
     'Still not connecting after a few minutes — this network may be blocking the server, or the server may be down. Try again later or a different network.';
-  const CACHE_BUST = 'ms38';
+  const CACHE_BUST = 'ms40';
   const DECLINED_MESSAGE = 'Go to the library to know why';
   // Must match makerspace_backend/model_files.py MAX_MODEL_BYTES.
   const MAX_MODEL_BYTES = 20 * 1024 * 1024;
@@ -91,6 +91,23 @@
       if (idx === 0) return '';
     }
     return '';
+  }
+
+  // Page setup re-runs after every client-side page swap (page-router.js),
+  // but listeners on `document` survive swaps: register each one only once.
+  const documentListenerKeys = new Set();
+
+  function listenOnDocumentOnce(key, type, handler) {
+    if (documentListenerKeys.has(key)) return;
+    documentListenerKeys.add(key);
+    document.addEventListener(type, handler);
+  }
+
+  // Go to another makerspace page without a full reload when the router is
+  // loaded (no tab loading spinner); otherwise a normal navigation.
+  function goTo(url) {
+    if (window.MakerspaceRouter) window.MakerspaceRouter.navigate(url);
+    else window.location.href = url;
   }
 
   function msUrl(path) {
@@ -412,7 +429,7 @@
   }
 
   function attachApiStatusHandlers() {
-    document.addEventListener('click', function (event) {
+    listenOnDocumentOnce('attachApiStatusHandlers:click:1', 'click', function (event) {
       const btn = event.target.closest('[data-api-retry]');
       if (!btn) return;
       event.preventDefault();
@@ -1028,7 +1045,7 @@
         state.session = { email: user.email, role: user.role, name: user.name };
         writeState(state);
         showAlert('#signupAlert', 'Account created on this device only (shared server offline). Redirecting...', 'success');
-        setTimeout(() => { window.location.href = msUrl('/requests'); }, 700);
+        setTimeout(() => { goTo(msUrl('/requests')); }, 700);
         return;
       }
 
@@ -1040,7 +1057,7 @@
         setSessionToken(data2.token);
         applyApiPayload(data2);
         showAlert('#signupAlert', 'Account created. Redirecting to your request dashboard...', 'success');
-        setTimeout(() => { window.location.href = msUrl('/requests'); }, 700);
+        setTimeout(() => { goTo(msUrl('/requests')); }, 700);
       } catch (error) {
         handleApiError(error, '#signupAlert', 'Unable to create account.');
       }
@@ -1086,7 +1103,7 @@
         updateSignedInState();
         initializeWelcome();
         showAlert('#signinAlert', 'Welcome back! Redirecting...', 'success');
-        setTimeout(() => { window.location.href = msUrl('/requests'); }, 600);
+        setTimeout(() => { goTo(msUrl('/requests')); }, 600);
         return;
       }
 
@@ -1100,7 +1117,7 @@
         updateSignedInState();
         initializeWelcome();
         showAlert('#signinAlert', 'Welcome back! Redirecting...', 'success');
-        setTimeout(() => { window.location.href = msUrl('/requests'); }, 600);
+        setTimeout(() => { goTo(msUrl('/requests')); }, 600);
       } catch (error) {
         handleApiError(error, '#signinAlert', 'Unable to sign in.');
       }
@@ -1473,7 +1490,7 @@
       renderMemberList(input.value.trim());
     });
 
-    document.addEventListener('click', async function (event) {
+    listenOnDocumentOnce('attachMemberSearch:click:1', 'click', async function (event) {
       if (!isAdminActor()) return;
 
       const toggle = event.target.closest('[data-member-toggle]');
@@ -1526,7 +1543,7 @@
       }
     });
 
-    document.addEventListener('submit', async function (event) {
+    listenOnDocumentOnce('attachMemberSearch:submit:1', 'submit', async function (event) {
       const form = event.target.closest('[data-member-edit]');
       if (!form) return;
       event.preventDefault();
@@ -1748,7 +1765,7 @@
       });
     }
 
-    document.addEventListener('change', async function (event) {
+    listenOnDocumentOnce('attachInventoryForm:change:1', 'change', async function (event) {
       const input = event.target.closest('[data-inventory-stock]');
       if (!input) return;
 
@@ -1930,12 +1947,12 @@
   }
 
   function attachSignout() {
-    document.addEventListener('click', async function (event) {
+    listenOnDocumentOnce('attachSignout:click:1', 'click', async function (event) {
       const button = event.target.closest('[data-signout]');
       if (!button) return;
       event.preventDefault();
       await clearSession();
-      window.location.href = msUrl('/signout');
+      goTo(msUrl('/signout'));
     });
   }
 
@@ -2074,7 +2091,7 @@
   }
 
   function attachModelPreview() {
-    document.addEventListener('click', function (event) {
+    listenOnDocumentOnce('attachModelPreview:click:1', 'click', function (event) {
       const button = event.target.closest('[data-model-preview]');
       if (!button) return;
       const user = currentUser();
@@ -2084,7 +2101,7 @@
   }
 
   function attachAdminActions() {
-    document.addEventListener('click', async function (event) {
+    listenOnDocumentOnce('attachAdminActions:click:1', 'click', async function (event) {
       const target = event.target.closest('[data-action]');
       if (!target) return;
 
@@ -2261,8 +2278,9 @@
     renderInventoryFeed();
   }
 
-  async function init() {
-    attachNavToggle();
+  // Wires up whatever is on the current page. Runs on first load and again
+  // after each client-side page swap; document listeners register once.
+  function attachPageHandlers() {
     attachScrollReveal();
     attachSignup();
     attachSignin();
@@ -2275,6 +2293,15 @@
     attachMemberSearch();
     attachInventorySearch();
     attachApiStatusHandlers();
+  }
+
+  async function init() {
+    attachNavToggle();
+    attachPageHandlers();
+    window.addEventListener('makerspace:page-swapped', function () {
+      attachPageHandlers();
+      renderAll();
+    });
 
     // Paint immediately from cache, then hydrate makerspace API state.
     renderAll();
@@ -2318,20 +2345,20 @@
     });
 
     // Light poll for makerspace API state + stock feed.
+    // Checks the current page each tick: client-side swaps change it.
     if (API_BASE || microblogChat()) {
-      const hasRequestUi = !!(document.getElementById('requestList') || document.getElementById('adminRequestList'));
-      const hasInventoryFeed = !!document.getElementById('inventoryFeed');
-      if (hasRequestUi || hasInventoryFeed) {
-        setInterval(async function () {
-          // Fetch state even while the user is typing (only DOM rebuilds wait —
-          // otherwise a student focused in an input blocked retries forever).
-          if (API_BASE) {
-            const ok = await hydrateFromApi();
-            if (ok) safeRenderAll();
-          }
-          if (hasInventoryFeed && !isUserTyping()) renderInventoryFeed();
-        }, 10000);
-      }
+      setInterval(async function () {
+        const hasRequestUi = !!(document.getElementById('requestList') || document.getElementById('adminRequestList'));
+        const hasInventoryFeed = !!document.getElementById('inventoryFeed');
+        if (!hasRequestUi && !hasInventoryFeed) return;
+        // Fetch state even while the user is typing (only DOM rebuilds wait —
+        // otherwise a student focused in an input blocked retries forever).
+        if (API_BASE) {
+          const ok = await hydrateFromApi();
+          if (ok) safeRenderAll();
+        }
+        if (hasInventoryFeed && !isUserTyping()) renderInventoryFeed();
+      }, 10000);
     }
   }
 

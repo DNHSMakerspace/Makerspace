@@ -8,11 +8,6 @@ permalink: /admin/
   <span class="eyebrow">Staff only</span>
   <h1>Admin Tools</h1>
   <p class="lead">Review print jobs, manage filament inventory, create admin accounts, and search every member on the site.</p>
-  <div class="page-header-actions">
-    <a class="makerspace-button" href="{{ '/' | relative_url }}">Home</a>
-    <a class="makerspace-link-button" href="{{ '/submit/' | relative_url }}">Submit request</a>
-    <a class="makerspace-link-button" href="{{ '/requests/' | relative_url }}">Print requests</a>
-  </div>
 </header>
 
 <section class="makerspace-section" data-role="admin" hidden>
