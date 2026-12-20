@@ -27,6 +27,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from ttl_cache import TTLCache
+from snapshot_pusher import LatestSnapshotPusher
 from model_files import (
     ModelFileError,
     load_model_file,
@@ -456,26 +457,18 @@ def load_db() -> Dict[str, Any]:
         return _db
 
 
+_snapshot_pusher = LatestSnapshotPusher(flask_put_state, STATE_BACKUP_MIN_INTERVAL_SEC)
+
+
 def save_db_locked() -> None:
     write_local_state(_db)
     if REMOTE_DATA_URL:
         # Best-effort durable copy — local write already succeeded.
         remote_put_state(_db)
     # Flask snapshot backup off the request lock (school server can be slow).
-    snapshot = json.loads(json.dumps(_db, ensure_ascii=False))
-
-    def _backup() -> None:
-        global _last_state_backup
-        current = time.time()
-        if STATE_BACKUP_MIN_INTERVAL_SEC > 0 and (current - _last_state_backup) < STATE_BACKUP_MIN_INTERVAL_SEC:
-            return
-        _last_state_backup = current
-        flask_put_state(snapshot)
-
-    if STATE_BACKUP_MIN_INTERVAL_SEC <= 0:
-        flask_put_state(snapshot)
-    else:
-        threading.Thread(target=_backup, daemon=True).start()
+    # The pusher never drops the newest snapshot (the old throttle did).
+    if FLASK_BASE and STATE_BACKUP_TOPIC:
+        _snapshot_pusher.submit(json.loads(json.dumps(_db, ensure_ascii=False)))
 
 
 def save_db() -> None:

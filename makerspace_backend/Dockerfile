@@ -6,6 +6,7 @@ WORKDIR /app
 COPY server.py ./server.py
 COPY model_files.py ./model_files.py
 COPY ttl_cache.py ./ttl_cache.py
+COPY snapshot_pusher.py ./snapshot_pusher.py
 RUN mkdir -p /app/data
 
 ENV MAKERSPACE_API_PORT=8787
