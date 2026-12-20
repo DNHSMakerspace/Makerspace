@@ -1,14 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Del Norte Makerspace">
-  <!-- Same mark as _includes/makerspace-logo-mark.html, inverted onto an ink tile. -->
-  <rect width="64" height="64" rx="14" fill="#16181b"/>
-  <g transform="translate(12 12)">
-    <polygon points="5,11.5 20,20 20,37 5,28.5" fill="#ffffff"/>
-    <polygon points="35,11.5 20,20 20,37 35,28.5" fill="#c9ccd1"/>
-    <g fill="none" stroke="#16181b" stroke-width="1.6">
-      <path d="M5 15.75 L20 24.25 L35 15.75"/>
-      <path d="M5 20 L20 28.5 L35 20"/>
-      <path d="M5 24.25 L20 32.75 L35 24.25"/>
-    </g>
-    <polygon points="20,3 35,11.5 20,20 5,11.5" fill="#3f86e0"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="3 1.5 34 37" role="img" aria-label="Del Norte Makerspace">
+  <!-- Same mark as _includes/makerspace-logo-mark.html, no tile, cropped tight
+       so the cube fills the tab icon. Sides flip light on dark browser themes. -->
+  <style>
+    .side { fill: #16181b; }
+    .side-right { fill: #3a3f46; }
+    .layers { stroke: #f4f2ed; }
+    @media (prefers-color-scheme: dark) {
+      .side { fill: #ffffff; }
+      .side-right { fill: #c9ccd1; }
+      .layers { stroke: #16181b; }
+    }
+  </style>
+  <polygon class="side" points="5,11.5 20,20 20,37 5,28.5"/>
+  <polygon class="side side-right" points="35,11.5 20,20 20,37 35,28.5"/>
+  <g class="layers" fill="none" stroke-width="1.4">
+    <path d="M5 15.75 L20 24.25 L35 15.75"/>
+    <path d="M5 20 L20 28.5 L35 20"/>
+    <path d="M5 24.25 L20 32.75 L35 24.25"/>
   </g>
+  <polygon points="20,3 35,11.5 20,20 5,11.5" fill="#3f86e0"/>
 </svg>
